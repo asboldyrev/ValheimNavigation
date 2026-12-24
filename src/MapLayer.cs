@@ -23,6 +23,7 @@ namespace ValheimNavigation
         }
         private readonly List<State> states=new List<State>();
         private Transform root;
+        internal Transform Root=>root;
         private Canvas native;
         private GraphicRaycaster raycaster;
         private bool raycasterWasEnabled,raycasterCaptured,createdCanvas;

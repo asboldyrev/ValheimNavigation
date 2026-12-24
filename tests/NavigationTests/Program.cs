@@ -56,6 +56,15 @@ static class Program
         Check(filters.Toggle(3)&&filters.Apply(native)&&!native[3],"manual hiding still works after save");
         filters.Reset();native[3]=true;filters.Capture(native,new[]{3});
         Check(filters.Visible(3,false),"new session adopts native state");
+        Check(PinScaleMath.Factor(0)==.5f&&PinScaleMath.Factor(300)==2f&&PinScaleMath.Factor(100)==1f,"map scale bounds");
+        var scale=new ScaleBaseline<float>();Func<float,float,float> multiply=(v,s)=>v*s;
+        Check(scale.Apply(32,1.5f,multiply)==48,"scale native size");
+        Check(scale.Apply(48,1.5f,multiply)==48,"no accumulation");
+        Check(scale.Apply(48,.5f,multiply)==16,"slider uses original baseline");
+        Check(scale.Apply(40,2f,multiply)==80,"native zoom changes baseline");
+        Check(scale.Restore(80)==40&&scale.Restore(50)==50,"restore only owned value");
+        var labelScale=new ScaleBaseline<float>();
+        Check(labelScale.Apply(1,.5f,multiply)==.5f&&scale.Restore(80)==40,"independent text scaling");
         Console.WriteLine("Navigation tests passed.");
     }
 }

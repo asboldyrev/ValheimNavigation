@@ -1,4 +1,4 @@
-# ValheimNavigation 0.2.5 — experimental
+# ValheimNavigation 0.2.6 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -45,3 +45,7 @@ The enhanced map remembers explicit category toggles within the current world/ch
 ## 0.2.5 — reveal category on new pin save
 
 Selecting a pin type, opening the new-pin editor, changing the draft type or cancelling does not enable its category. After successful native creation, the final saved pin type is enabled in the enhanced map's session filter state and the native filter array is reconciled. This reveals all pins in that category without changing other categories. Existing-pin edits and vanilla-map behavior are unchanged. The 0.2.4 filter persistence and world HUD fixes are retained. Automated tests cover the filter transition; actual pin creation and cancellation require in-game validation.
+
+## 0.2.6 — independent large-map pin sizes
+
+Two shared Core sliders in the map's bottom-right panel adjust native pin icon and name presentation independently (50–200%, 100% = native size). Settings persist in BepInEx config and are also available under World map in Mod settings. The map chrome, compass, minimap, native zoom, filters, saved pin data and network are not changed. Scaling is applied to active native pin rects/name text within the large-map subtree only, tracks native changes without cumulative multiplication, and restores owned values at 100%, on close, or when the enhanced map is disabled. Pins rendered by independent third-party canvases are not resized. Missing reflected members may limit support; failures disable scaling without disabling the whole map. Native interaction radius remains unchanged. Actual icon/name placement, checked marks, shared/farm pins and performance require in-game validation. No copied third-party code or assets.

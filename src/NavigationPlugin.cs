@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.2.5")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.2.6")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -24,7 +24,7 @@ namespace ValheimNavigation
         private PinPicker picker;
         private WorldMapView worldMap;
         internal ConfigEntry<bool> EnhancedMap;
-        internal ConfigEntry<int> MapScale;
+        internal ConfigEntry<int> MapScale,MapIconScale,MapNameScale;
         private List<Minimap.PinData> pins=new List<Minimap.PinData>();
         private float nextScan;
         private bool warned;
@@ -43,6 +43,8 @@ namespace ValheimNavigation
             MapPicker=Config.Bind("Map","Show tracking panel",true);
             EnhancedMap=Config.Bind("Map","Enhanced interface",true,"Show Core map tools; turn off to restore the complete vanilla map.");
             MapScale=Config.Bind("Map","Relative scale",100,new ConfigDescription("Map controls scale relative to Core",new AcceptableValueRange<int>(65,150)));
+            MapIconScale=Config.Bind("Map","Pin icon scale",PinScaleMath.Default,new ConfigDescription("Large map icon size as percent of native size",new AcceptableValueRange<int>(PinScaleMath.Min,PinScaleMath.Max)));
+            MapNameScale=Config.Bind("Map","Pin name scale",PinScaleMath.Default,new ConfigDescription("Large map pin name size as percent of native size",new AcceptableValueRange<int>(PinScaleMath.Min,PinScaleMath.Max)));
             FarmPins=Config.Bind("Map","Include FarmChunk pins",true,"Include last observed temporary farm pins from optional FarmChunkClient.");
             MarkerScale=Int("Marker scale",100,75,150);
             farmSource=new FarmPinSource(m=>Logger.LogWarning(m));
@@ -75,11 +77,13 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("World map","Карта мира","Weltkarte"));
             s.AddToggle(EnhancedMap,()=>L("Enhanced map interface","Новый интерфейс карты","Erweiterte Kartenoberfläche"));
             s.AddSlider(MapScale,()=>L("Map controls scale","Масштаб интерфейса карты","Größe der Kartenbedienelemente"),65,150,v=>v+"%");
+            s.AddSlider(MapIconScale,()=>L("Map pin icon size","Размер иконок карты","Größe der Kartensymbole"),PinScaleMath.Min,PinScaleMath.Max,v=>v+"%");
+            s.AddSlider(MapNameScale,()=>L("Map pin name size","Размер названий меток карты","Größe der Kartenbeschriftungen"),PinScaleMath.Min,PinScaleMath.Max,v=>v+"%");
             s.AddToggle(MapPicker,()=>L("Map tracking panel","Панель целей на карте","Zielliste auf Karte"));
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
-            Logger.LogInfo("ValheimNavigation 0.2.5 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.2.6 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {

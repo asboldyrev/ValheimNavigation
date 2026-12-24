@@ -23,6 +23,9 @@ namespace ValheimNavigation
         private TextMeshProUGUI playerText,cursorText,clockText,biomeText,scaleText;
         private readonly VanillaMapChrome chrome=new VanillaMapChrome();
         private readonly MapLayer mapLayer=new MapLayer();
+        private readonly MapPinScale pinScale;
+        private Slider iconSlider,nameSlider;
+        private TextMeshProUGUI iconPercentText,namePercentText;
         private bool layerWarned;
         private readonly MapFilterState categoryState=new MapFilterState();
         private Minimap filterMap;
@@ -76,13 +79,14 @@ namespace ValheimNavigation
         private const int PanelPad=UiLayout.PanelPadding, PanelGap=UiLayout.PanelGap;
         private const float InfoWidth=332, InfoHeight=186, ControlsWidth=310, ScaleWidth=178, Inset=12;
         private float hintsHeight,scaleX;
+        private static float ControlsHeight=>UiLayout.StackHeight(new float[]{34,34,34,30,30});
         private float StackHeight(int count,float rowHeight)=>UiLayout.StackHeight(count,rowHeight);
         private static readonly Minimap.PinType[] Categories={
             Minimap.PinType.Icon0,Minimap.PinType.Icon1,Minimap.PinType.Icon2,Minimap.PinType.Icon3,Minimap.PinType.Icon4,Minimap.PinType.Boss,Minimap.PinType.Death};
         private static string L(string en,string ru,string de)=>NavigationPlugin.L(en,ru,de);
         private Ui U=>ModCore.UI;
         internal WorldMapView(NavigationPlugin config,TrackingStore store,Action<string> warn)
-        {this.config=config;this.store=store;this.warn=warn;hooks=new MapHooks(this,warn);}
+        {this.config=config;this.store=store;this.warn=warn;pinScale=new MapPinScale(warn);hooks=new MapHooks(this,warn);}
         internal bool TextFocused=>editing&&nameInput!=null&&nameInput.isFocused&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy;
         internal void Invalidate(){dirty=true;}
         private bool Active=>!broken&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy&&GamePins.Large&&config.EnhancedMap.Value&&!ModCore.SettingsOpen;
@@ -160,13 +164,15 @@ namespace ValheimNavigation
             cursorText=Text(cursor,"",TextRole.Data,Tone.Ink,26);FitInfo(cursorText);
             U.CopyButton(cursor,()=>{if(lastCursor.HasValue)CopyCursor(lastCursor.Value);});
             float cw=ControlsWidth;
-            controls=Panel("Map controls",area.xMax-cw-Inset,area.y+Inset,cw,StackHeight(3,34));
+            controls=Panel("Map controls",area.xMax-cw-Inset,area.y+Inset,cw,ControlsHeight);
             publicSwitch=U.Switch(controls,L("Visible to other players","Виден другим игрокам","Für andere sichtbar"),()=>ToggleGame(chrome.Public));
             sharedSwitch=U.Switch(controls,L("Cartography table","Стол картографа","Kartentisch"),()=>ToggleGame(chrome.Shared));
             var row=U.Row(controls,"Controls",PanelGap);Ui.Size(row,h:34,flexH:0);
             var minus=Button(row,"−",()=>MapBridge.ChangeZoom(1.25f));Ui.Size((RectTransform)minus.transform,w:42,flexW:0);minus.interactable=MapBridge.CanZoom;
             var plus=Button(row,"+",()=>MapBridge.ChangeZoom(.8f));Ui.Size((RectTransform)plus.transform,w:42,flexW:0);plus.interactable=MapBridge.CanZoom;
             var center=Button(row,L("To player","К игроку","Zum Spieler"),()=>{if(Player.m_localPlayer!=null)MapBridge.Center(Player.m_localPlayer.transform.position);});center.interactable=MapBridge.CanCenter;
+            iconSlider=BuildPinScaleSlider(controls,L("Pins","Иконки","Symbole"),config.MapIconScale,out iconPercentText);
+            nameSlider=BuildPinScaleSlider(controls,L("Names","Названия","Namen"),config.MapNameScale,out namePercentText);
             BuildHints();
             scaleBar=U.Panel(canvas.Root,"Map scale",Surface.Window,1);
             Ui.Place(scaleBar,Vector2.zero,Vector2.zero,scaleX,area.y+Inset,ScaleWidth,32);
@@ -177,6 +183,23 @@ namespace ValheimNavigation
             Ui.Stretch(scaleText.rectTransform,108,0,7,0);scaleText.overflowMode=TextOverflowModes.Overflow;
             filterKey=listKey="";dirty=true;
             if(editing)BuildEditor();
+        }
+        private Slider BuildPinScaleSlider(Transform parent,string label,BepInEx.Configuration.ConfigEntry<int> setting,out TextMeshProUGUI value)
+        {
+            var row=U.Row(parent,"Pin scale "+label,4);Ui.Size(row,h:30,flexH:0);
+            var title=Text(row,label,TextRole.Caption,Tone.Ink,30);
+            Ui.Size(title.rectTransform,w:94,flexW:0);title.overflowMode=TextOverflowModes.Ellipsis;
+            var slider=U.Slider(row,PinScaleMath.Min,PinScaleMath.Max,true,setting.Value,v=>setting.Value=Mathf.RoundToInt(v));
+            value=U.Text(row,setting.Value+"%",TextRole.Caption,Tone.Ink,TextAlignmentOptions.MidlineRight,false);
+            Ui.Size(value.rectTransform,w:50,h:30,flexW:0,flexH:0);
+            return slider;
+        }
+        private void UpdatePinScaleControls()
+        {
+            iconSlider.interactable=pinScale.CanIcons;nameSlider.interactable=pinScale.CanNames;
+            iconSlider.SetValueWithoutNotify(config.MapIconScale.Value);
+            nameSlider.SetValueWithoutNotify(config.MapNameScale.Value);
+            Ui.Set(iconPercentText,config.MapIconScale.Value+"%");Ui.Set(namePercentText,config.MapNameScale.Value+"%");
         }
         private Vector3? lastCursor;
         private RectTransform InfoRow(string name,float w)=>U.FlatRow(coordinates,name);
@@ -214,13 +237,18 @@ namespace ValheimNavigation
         private void BuildSelector()
         {
             Remove(ref selector);
-            const float w=76,button=48;
+            const float w=76;
+            // Keep the selector clear of the taller bottom-right controls
+            // and leave room for wrapped category chips at smaller UI sizes.
+            float lower=area.y+Inset+ControlsHeight+8;
+            float upper=area.yMax-120;
+            float button=Mathf.Clamp(Mathf.Floor((upper-lower-2*PanelPad-24-5*PanelGap)/5),36,48);
             float h=UiLayout.StackHeight(new float[]{24,button,button,button,button,button});
-            selector=Panel("Pin types",area.xMax-w-Inset,area.center.y-h/2,w,h);
+            selector=Panel("Pin types",area.xMax-w-Inset,Mathf.Max(lower,area.center.y-h/2),w,h);
             var label=Text(selector,L("PIN","МЕТКА","PIN"),TextRole.Caption,Tone.Accent,24);
             label.alignment=TextAlignmentOptions.Center;
             foreach(var cat in MapBridge.Standard)
-                TypeButton(selector,cat,MapBridge.SelectedType==cat,()=>{MapBridge.SelectType(cat);selectorKey="";},button,32);
+                TypeButton(selector,cat,MapBridge.SelectedType==cat,()=>{MapBridge.SelectType(cat);selectorKey="";},button,Mathf.Min(32,button-12));
         }
         private void BuildFilters(List<Minimap.PinData> all)
         {
@@ -378,6 +406,8 @@ namespace ValheimNavigation
                 if(selector==null||selectorKey!=sk){BuildSelector();selectorKey=sk;}
                 UpdateScale();
                 var all=GamePins.ReadAll();
+                pinScale.Apply(mapLayer.Root,all,config.MapIconScale.Value,config.MapNameScale.Value);
+                UpdatePinScaleControls();
                 string fk=string.Join("|",Categories.Select(t=>all.Count(p=>p.m_type==t)+":"+CategoryVisible(t)));
                 if(filters==null||filterKey!=fk){BuildFilters(all);filterKey=fk;}
                 string lk=config.MapPicker.Value+"|"+store.Ready+"|"+expanded+"|"+page+"|"+category+"|"+
@@ -392,9 +422,9 @@ namespace ValheimNavigation
         internal void Hide()
         {
             if(editing)CloseEditor();
-            lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);worldHud.Restore();mapLayer.Restore();chrome.Restore();
+            lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }
-        public void Dispose(){Hide();ResetFilters();worldHud.Dispose();mapLayer.Dispose();chrome.Dispose();hooks.Dispose();canvas?.Dispose();}
+        public void Dispose(){Hide();ResetFilters();pinScale.Dispose();worldHud.Dispose();mapLayer.Dispose();chrome.Dispose();hooks.Dispose();canvas?.Dispose();}
     }
 }

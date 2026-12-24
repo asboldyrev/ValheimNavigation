@@ -45,3 +45,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Automatically enable a new pin's final category only after successful creation in the enhanced map editor.
 - Selecting a type, opening the editor, cancellation or failed creation leaves filters unchanged. Existing-pin editing is unchanged.
 - Retain 0.2.4 category persistence and world reticle suppression.
+
+## 0.2.6 (experimental)
+
+- Independent large-map pin icon and name size sliders (50–200%), using Core controls. Persist settings and expose them in World map settings.
+- Preserve native pin data, filters, minimap and compass; restore native presentation when leaving the enhanced map.
+- Adjust selector placement for taller bottom-right controls; add scale baseline tests.
