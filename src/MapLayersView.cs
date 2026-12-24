@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using ValheimModCore.UI;
 
 namespace ValheimNavigation
@@ -11,23 +12,53 @@ namespace ValheimNavigation
     {
         private const int MaxMarkers=400;
         private const float Margin=144;
-        private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;internal LayerGroup Group;}
+        private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;internal Image Icon;internal LayerGroup Group;}
         private readonly List<Marker> pool=new List<Marker>();
         private List<LayerGroup> groups=new List<LayerGroup>();
         private RectTransform root;
         private float refreshAt,explorationAt;
-        private int revision=-1,mask=-1;
+        private int revision=-1,mask=-1,previousRadius;
+        private static readonly Dictionary<LayerKind,Sprite> itemIcons=new Dictionary<LayerKind,Sprite>();
+        private static ObjectDB iconDb;
         private bool previousAll;
         private Vector3 previousOrigin,previousU,previousV;
         private Rect previousArea;
         internal int VisibleGroups{get;private set;}
         internal int TotalGroups{get;private set;}
         internal int VisibleObjects{get;private set;}
-        internal static string Name(LayerKind k)=>k==LayerKind.Copper?NavigationPlugin.L("Copper","Медь","Kupfer"):
-            k==LayerKind.Root?NavigationPlugin.L("Ancient roots","Древние корни","Uralte Wurzeln"):NavigationPlugin.L("Giant skulls","Черепа великанов","Riesenschädel");
-        internal static Color Tint(LayerKind k)=>k==LayerKind.Copper?new Color32(222,157,101,255):
-            k==LayerKind.Root?new Color32(145,217,123,255):new Color32(208,181,231,255);
-        private static string Symbol(LayerKind k)=>k==LayerKind.Copper?"M":k==LayerKind.Root?"R":"S";
+        internal static string Name(LayerKind k){var d=LayerCatalog.Get(k);return NavigationPlugin.L(d.En,d.Ru,d.De);}
+        internal static string CategoryName(LayerCategory category)
+        {
+            switch(category)
+            {
+                case LayerCategory.Ore:return NavigationPlugin.L("Ores","Руды","Erze");
+                case LayerCategory.Special:return NavigationPlugin.L("Special resources","Особые ресурсы","Besondere Ressourcen");
+                case LayerCategory.Plants:return NavigationPlugin.L("Plants","Растительность","Pflanzen");
+                case LayerCategory.Dungeon:return NavigationPlugin.L("Dungeons","Подземелья","Verliese");
+                case LayerCategory.Settlement:return NavigationPlugin.L("Settlements","Поселения","Siedlungen");
+                case LayerCategory.Spawner:return NavigationPlugin.L("Spawners","Спавнеры","Spawner");
+                default:return NavigationPlugin.L("Landmarks","Особые локации","Besondere Orte");
+            }
+        }
+        internal static Color Tint(LayerKind k)=>ColorUtility.TryParseHtmlString("#"+LayerCatalog.Get(k).Color,out var color)?color:Color.white;
+        internal static Sprite Icon(LayerKind k,out bool item)
+        {
+            item=false;var d=LayerCatalog.Get(k);var db=ObjectDB.instance;
+            if(iconDb!=db){iconDb=db;itemIcons.Clear();}
+            if(db!=null&&d.Item!=null)
+            {
+                if(!itemIcons.TryGetValue(k,out var sprite))
+                {
+                    var prefab=db.GetItemPrefab(d.Item);var drop=prefab==null?null:prefab.GetComponent<ItemDrop>();
+                    sprite=drop==null?null:drop.m_itemData.GetIcon();itemIcons[k]=sprite;
+                }
+                if(sprite!=null){item=true;return sprite;}
+            }
+            var type=d.Category==LayerCategory.Ore?Minimap.PinType.Icon2:d.Category==LayerCategory.Dungeon?Minimap.PinType.Icon4:
+                d.Category==LayerCategory.Settlement?Minimap.PinType.Icon1:d.Category==LayerCategory.Landmark?Minimap.PinType.Boss:
+                d.Category==LayerCategory.Spawner?Minimap.PinType.Icon0:Minimap.PinType.Icon3;
+            return MapBridge.Icon(type);
+        }
         internal void ForgetView(){root=null;pool.Clear();groups.Clear();revision=-1;refreshAt=explorationAt=0;}
         internal void Hide()
         {
@@ -40,9 +71,10 @@ namespace ValheimNavigation
             var r=u.Panel(root,"Observed resource",Surface.Window,1,false);
             var text=u.Text(r,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,false,true);
             Ui.Stretch(text.rectTransform,1,0,1,0);text.raycastTarget=false;text.enableAutoSizing=true;text.fontSizeMin=9;text.fontSizeMax=15;
-            var marker=new Marker{Root=r,Label=text};pool.Add(marker);return marker;
+            var icon=Ui.Node(r,"Resource icon");var image=icon.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
+            var marker=new Marker{Root=r,Label=text,Icon=image};pool.Add(marker);return marker;
         }
-        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,int enabledMask,bool allObserved)
+        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,int enabledMask,bool allObserved,int markerPercent,int groupRadius)
         {
             if(enabledMask==0||!store.Ready||(!allObserved&&!Exploration.Available)){Hide();return;}
             var origin=area.center;
@@ -58,7 +90,7 @@ namespace ValheimNavigation
                     return new Vector2(float.NaN,float.NaN);
                 return origin+new Vector2((float)sx*step,(float)sy*step);
             }
-            bool changed=revision!=store.Revision||mask!=enabledMask||previousAll!=allObserved||!area.Equals(previousArea);
+            bool changed=revision!=store.Revision||mask!=enabledMask||previousAll!=allObserved||!area.Equals(previousArea)||previousRadius!=groupRadius;
             bool zoomChanged=(basisU-previousU).sqrMagnitude>previousU.sqrMagnitude*.0004f||
                 (basisV-previousV).sqrMagnitude>previousV.sqrMagnitude*.0004f;
             bool moved=(Project(previousOrigin.x,previousOrigin.z)-origin).sqrMagnitude>Margin*Margin*.25f;
@@ -68,7 +100,7 @@ namespace ValheimNavigation
             if(changed||(now>=refreshAt&&(moved||zoomChanged||now>=explorationAt)))
             {
                 refreshAt=now+.10f;explorationAt=now+1;
-                revision=store.Revision;mask=enabledMask;previousAll=allObserved;
+                revision=store.Revision;mask=enabledMask;previousAll=allObserved;previousRadius=groupRadius;
                 previousOrigin=w0;previousU=basisU;previousV=basisV;previousArea=area;
                 float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
                 foreach(float sx in new[]{area.xMin-Margin,area.xMax+Margin})foreach(float sy in new[]{area.yMin-Margin,area.yMax+Margin})
@@ -84,14 +116,15 @@ namespace ValheimNavigation
                     if(float.IsNaN(pos.x)||float.IsNaN(pos.y)||float.IsInfinity(pos.x)||float.IsInfinity(pos.y))continue;
                     candidates.Add(new LayerCandidate(p,pos.x,pos.y));
                 }
-                groups=LayerGrouping.Build(candidates);
+                groups=LayerGrouping.Build(candidates,groupRadius);
             }
             if(root==null)
             {
                 root=Ui.Node(parent,"Observed layers");Ui.Place(root,Vector2.zero,Vector2.zero,0,0,0,0);root.SetAsFirstSibling();
             }
             root.gameObject.SetActive(true);
-            var bounds=Rect.MinMaxRect(area.xMin+18,area.yMin+18,area.xMax-18,area.yMax-18);
+            float size=markerPercent/100f,edge=24*size;
+            var bounds=Rect.MinMaxRect(area.xMin+edge,area.yMin+edge,area.xMax-edge,area.yMax-edge);
             int used=0;TotalGroups=VisibleObjects=0;
             foreach(var g in groups)
             {
@@ -101,11 +134,17 @@ namespace ValheimNavigation
                 if(used>=MaxMarkers)continue;
                 var marker=Get(u,used++);
                 if(!marker.Root.gameObject.activeSelf)marker.Root.gameObject.SetActive(true);
-                Ui.Place(marker.Root,Vector2.zero,new Vector2(.5f,.5f),pos.x,pos.y,g.Count>1?34:24,23);
+                bool multiple=g.Count>1;
+                Ui.Place(marker.Root,Vector2.zero,new Vector2(.5f,.5f),pos.x,pos.y,(multiple?38:24)*size,24*size);
+                Ui.Place((RectTransform)marker.Icon.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),(multiple?-9:0)*size,0,20*size,20*size);
+                Ui.Place(marker.Label.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),multiple?9*size:0,0,(multiple?20:22)*size,22*size);
+                marker.Label.fontSizeMin=8*size;marker.Label.fontSizeMax=15*size;
                 if(marker.Group!=g)
                 {
-                    marker.Group=g;marker.Label.color=Tint(p.Kind);
-                    Ui.Set(marker.Label,Symbol(p.Kind)+(g.Count>1?g.Count.ToString():""));
+                    marker.Group=g;var sprite=Icon(p.Kind,out bool item);
+                    marker.Icon.sprite=sprite;marker.Icon.enabled=sprite!=null;marker.Icon.color=item?Color.white:Tint(p.Kind);
+                    marker.Label.color=Tint(p.Kind);
+                    Ui.Set(marker.Label,multiple?g.Count.ToString():sprite==null?"•":"");
                 }
             }
             for(int i=used;i<pool.Count;i++)if(pool[i].Root.gameObject.activeSelf)pool[i].Root.gameObject.SetActive(false);

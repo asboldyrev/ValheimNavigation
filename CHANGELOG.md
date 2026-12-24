@@ -94,3 +94,10 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Smooth per-frame resource marker placement with separately refreshed groups; 48-unit distance-based grouping across cell boundaries.
 - Restore enhanced pin creation at native name-entry method; keep normal native interactions and fallback.
 - Preserve observed data format and previously tested features.
+
+## 0.4.2 (experimental)
+
+- Expand observed catalog to 27 types and seven categories, preserve original persistent IDs.
+- Read loaded location roots; keep exploration checks and collection radius. Exclude sky dungeon interior observations.
+- Paged category browser, expand/collapse, category toggles, persistent filters, native item/map icons.
+- Independent marker scale and grouping radius; new layers hidden by default.

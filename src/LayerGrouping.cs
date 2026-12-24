@@ -22,14 +22,15 @@ namespace ValheimNavigation
         // Stable world-ordered anchors, independent of screen translation.
         // Neighbor cells are searched by real distance, not just cell ID.
         // Anchors cannot overlap within the radius for the same kind.
-        internal static List<LayerGroup> Build(IEnumerable<LayerCandidate> candidates)
+        internal static List<LayerGroup> Build(IEnumerable<LayerCandidate> candidates,double radius=Radius)
         {
+            radius=Math.Max(1,radius);
             var result=new List<LayerGroup>();
             var cells=new Dictionary<Tuple<int,int,LayerKind>,List<LayerGroup>>();
             foreach(var p in candidates.OrderBy(p=>p.World.Kind).ThenBy(p=>p.World.X).ThenBy(p=>p.World.Z))
             {
-                int x=(int)Math.Floor(p.X/Radius),y=(int)Math.Floor(p.Y/Radius);
-                LayerGroup nearest=null;double best=Radius*Radius;
+                int x=(int)Math.Floor(p.X/radius),y=(int)Math.Floor(p.Y/radius);
+                LayerGroup nearest=null;double best=radius*radius;
                 for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)
                     if(cells.TryGetValue(Tuple.Create(x+dx,y+dy,p.World.Kind),out var list))
                         foreach(var group in list)

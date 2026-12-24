@@ -34,6 +34,7 @@ namespace ValheimNavigation
     internal sealed class LayerObserver
     {
         private static readonly FieldInfo Instances=AccessTools.Field(typeof(ZNetScene),"m_instances");
+        private static readonly FieldInfo ProxyInstance=AccessTools.Field(typeof(LocationProxy),"m_instance");
         private readonly List<ZNetView> batch=new List<ZNetView>();
         private readonly HashSet<string> diagnostics=new HashSet<string>(StringComparer.Ordinal);
         private static readonly MethodInfo GetZdo=AccessTools.Method(typeof(ZNetView),"GetZDO",Type.EmptyTypes);
@@ -75,7 +76,7 @@ namespace ValheimNavigation
                 try{canonical=PrefabName(view);matched=LayerCatalog.TryKind(canonical,out kind);}
                 catch{/* Local name and collider hierarchy remain available. */}
             }
-            if(!matched||(!allowOther&&kind!=LayerKind.Skull))return;
+            if(!matched||(!allowOther&&kind!=LayerKind.Skull&&!LayerCatalog.Get(kind).Location)||point.y>1000)return;
             bool explored=allObserved||Exploration.Contains(point);
             if(kind==LayerKind.Skull&&diagnostics.Count<16)
             {
@@ -97,7 +98,7 @@ namespace ValheimNavigation
                 if(collider==null)continue;
                 for(var t=collider.transform;t!=null;t=t.parent)
                 {
-                    if(!LayerCatalog.TryKind(t.gameObject.name,out var kind)||kind!=LayerKind.Skull)continue;
+                    if(!LayerCatalog.TryKind(t.gameObject.name,out var kind)||(kind!=LayerKind.Skull&&!LayerCatalog.Get(kind).Location))continue;
                     if(seen.Add(t))skullBatch.Add(t);
                     break;
                 }
@@ -105,7 +106,7 @@ namespace ValheimNavigation
         }
         internal void Tick(ObservedLayers store,Vector3 player,bool enabled,bool allObserved)
         {
-            if(!enabled||!store.Ready||ZNetScene.instance==null){if(wasEnabled){store.Flush();Reset();}return;}
+            if(!enabled||!store.Ready||ZNetScene.instance==null||player.y>1000){if(wasEnabled){store.Flush();Reset();}return;}
             wasEnabled=true;
             try
             {
@@ -126,6 +127,17 @@ namespace ValheimNavigation
                     var view=batch[index];
                     if(view==null)continue;
                     Observe(store,view.transform,player,allObserved,true,view);
+                    // Only loaded instantiated location roots, not generated positions.
+                    var proxy=view.GetComponent<LocationProxy>();
+                    if(proxy!=null&&ProxyInstance!=null)
+                    {
+                        try
+                        {
+                            if(ProxyInstance.GetValue(proxy) is GameObject instance&&instance!=null)
+                                Observe(store,instance.transform,player,allObserved,false);
+                        }
+                        catch(Exception e){if(diagnostics.Count<16&&diagnostics.Add("location-proxy-error"))warn("Location proxy scan: "+e.Message);}
+                    }
                 }
                 if(index>=batch.Count)batch.Clear();
                 int skullEnd=Math.Min(skullBatch.Count,skullIndex+64);

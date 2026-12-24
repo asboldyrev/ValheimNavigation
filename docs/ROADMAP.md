@@ -29,3 +29,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 0.4.0 first pass implements opt-in observed copper/root/skull layers, local persistence, explored-only filtering and basic display grouping. Next: broaden resource catalog, object details, verified depletion handling, and FarmChunk integration. Permanent pin priority remains deferred.
 
 0.4.1 is a corrective iteration: skull discovery, marker motion and grouping, enhanced pin creation. Broader resource catalog remains next after in-game verification.
+
+0.4.2 expands the observed catalog and introduces category controls and native icons. Next: object cards, target navigation and verified depletion; runtime coverage of location roots is subject to testing.

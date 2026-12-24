@@ -33,7 +33,25 @@ namespace ValheimNavigation
         private TextMeshProUGUI layersStatus;
         private bool layersOpen,observedLayerWarned;
         private string layersKey="";
-        private static float LayersHeight=>UiLayout.StackHeight(new float[]{30,30,30,30,24});
+        private LayerCategory? expandedLayerCategory;
+        private int layerPage;
+        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-3*30-5*PanelGap)/(30+PanelGap)),2,8);
+        private void LayerPageReset(){layerPage=0;layersKey="";}
+        private void ToggleLayerCategory(LayerCategory category)
+        {
+            var kinds=LayerCatalog.InCategory(category).ToArray();
+            bool value=kinds.Any(k=>!config.LayerKinds[(int)k].Value);
+            foreach(var k in kinds)config.LayerKinds[(int)k].Value=value;
+            layersKey="";
+        }
+        private void LayerIcon(Transform parent,LayerKind kind)
+        {
+            var node=Ui.Node(parent,"Layer icon");
+            Ui.Place(node,new Vector2(0,.5f),new Vector2(0,.5f),7,0,20,20);
+            var image=node.gameObject.AddComponent<Image>();image.raycastTarget=false;image.preserveAspect=true;
+            image.sprite=MapLayersView.Icon(kind,out bool item);image.enabled=image.sprite!=null;
+            image.color=item?Color.white:MapLayersView.Tint(kind);
+        }
         private Button goalButton,goalCenter,goalClear;
         private bool goalWarned;
         private string goalUiKey="";
@@ -236,7 +254,7 @@ namespace ValheimNavigation
             try
             {
                 bool enabled=config.LayersEnabled.Value;
-                string key=layersOpen+"|"+enabled+"|"+config.LayerAllObserved.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready;
+                string key=layersOpen+"|"+enabled+"|"+config.LayerAllObserved.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+expandedLayerCategory+"|"+layerPage+"|"+LayerPageRows;
                 if(layersKey!=key)
                 {
                     layersKey=key;Remove(ref layersPanel);layersStatus=null;
@@ -247,21 +265,46 @@ namespace ValheimNavigation
                     layersMaster.interactable=config.LayerApiAvailable&&config.Layers.Ready;
                     if(layersOpen)
                     {
-                        layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-LayersHeight,InfoWidth,LayersHeight);
-                        foreach(var kind in LayerCatalog.Kinds)
+                        var kinds=expandedLayerCategory.HasValue?LayerCatalog.InCategory(expandedLayerCategory.Value).ToArray():null;
+                        int count=kinds==null?LayerCatalog.Categories.Length:kinds.Length;
+                        int pageSize=LayerPageRows,pages=Math.Max(1,(count+pageSize-1)/pageSize);
+                        layerPage=Mathf.Clamp(layerPage,0,pages-1);
+                        int rows=Math.Min(pageSize,count-layerPage*pageSize);
+                        int extra=expandedLayerCategory.HasValue?1:0;
+                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+2).Concat(new[]{24f}).ToArray());
+                        layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-h,InfoWidth,h);
+                        if(expandedLayerCategory.HasValue)
                         {
-                            var setting=config.LayerKinds[(int)kind];
-                            var button=Button(layersPanel,(setting.Value?"✓ ":"○ ")+MapLayersView.Name(kind),()=>setting.Value=!setting.Value,setting.Value);
-                            button.interactable=enabled;
-                            var swatch=Ui.Node(button.transform,"Layer color");Ui.Place(swatch,new Vector2(0,.5f),new Vector2(0,.5f),9,0,12,12);
-                            var image=swatch.gameObject.AddComponent<Image>();image.color=MapLayersView.Tint(kind);image.raycastTarget=false;
+                            var cat=expandedLayerCategory.Value;
+                            var groupRow=U.Row(layersPanel,"Layer group",4);Ui.Size(groupRow,h:30,flexH:0);
+                            var toggle=Button(groupRow,kinds.All(k=>config.LayerKinds[(int)k].Value)?"✓":"○",()=>ToggleLayerCategory(cat));Ui.Size((RectTransform)toggle.transform,w:32,flexW:0);toggle.interactable=enabled;
+                            Button(groupRow,"− "+MapLayersView.CategoryName(cat),()=>{expandedLayerCategory=null;LayerPageReset();},true);
+                            foreach(var kind in kinds.Skip(layerPage*pageSize).Take(pageSize))
+                            {
+                                var setting=config.LayerKinds[(int)kind];
+                                var button=Button(layersPanel,(setting.Value?"✓ ":"○ ")+MapLayersView.Name(kind),()=>setting.Value=!setting.Value,setting.Value);
+                                button.interactable=enabled;LayerIcon(button.transform,kind);
+                            }
                         }
+                        else foreach(var cat in LayerCatalog.Categories.Skip(layerPage*pageSize).Take(pageSize))
+                        {
+                            var categoryKinds=LayerCatalog.InCategory(cat).ToArray();
+                            int active=categoryKinds.Count(k=>config.LayerKinds[(int)k].Value);
+                            var row=U.Row(layersPanel,"Layer category",4);Ui.Size(row,h:30,flexH:0);
+                            var toggle=Button(row,active==categoryKinds.Length?"✓":active==0?"○":"−",()=>ToggleLayerCategory(cat),active>0);
+                            Ui.Size((RectTransform)toggle.transform,w:32,flexW:0);toggle.interactable=enabled;
+                            Button(row,"+ "+MapLayersView.CategoryName(cat)+" "+active+"/"+categoryKinds.Length,()=>{expandedLayerCategory=cat;LayerPageReset();});
+                        }
+                        var nav=U.Row(layersPanel,"Layer pages",4);Ui.Size(nav,h:30,flexH:0);
+                        Button(nav,"‹",()=>{layerPage=Math.Max(0,layerPage-1);layersKey="";}).interactable=layerPage>0;
+                        var pageLabel=U.Text(nav,(layerPage+1)+" / "+pages,TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);Ui.Size(pageLabel.rectTransform,w:60,h:30);
+                        Button(nav,"›",()=>{layerPage=Math.Min(pages-1,layerPage+1);layersKey="";}).interactable=layerPage+1<pages;
                         Button(layersPanel,config.LayerAllObserved.Value?L("All observed","Всё обнаруженное","Alles Beobachtete"):L("Explored only","Только исследованное","Nur Erkundetes"),
                             ()=>config.LayerAllObserved.Value=!config.LayerAllObserved.Value,config.LayerAllObserved.Value).interactable=enabled;
                         layersStatus=Text(layersPanel,"",TextRole.Caption,Tone.Muted,24);U.FitLabel(layersStatus);
                     }
                 }
-                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LayerMask,config.LayerAllObserved.Value);
+                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value);
                 else layersView.Hide();
                 if(layersStatus!=null)
                 {
@@ -423,7 +466,7 @@ namespace ValheimNavigation
         {
             Remove(ref list);
             if(!config.MapPicker.Value)return;
-            if(layersOpen&&area.height-InfoHeight-LayersHeight-3*Inset-hintsHeight-2*PanelGap<StackHeight(1,30))return;
+            if(layersOpen)return;
             float w=Mathf.Min(340,area.width-24);
             var cats=new List<int>{-1};cats.AddRange(available.Where(p=>p.m_save).Select(p=>(int)p.m_type).Distinct().OrderBy(i=>i));if(available.Any(p=>!p.m_save))cats.Add(-2);
             if(!cats.Contains(category)){category=-1;page=0;}

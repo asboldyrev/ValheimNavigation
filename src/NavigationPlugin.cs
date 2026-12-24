@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.4.1")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.4.2")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -24,6 +24,7 @@ namespace ValheimNavigation
         internal ObservedLayers Layers { get; private set; }
         internal ConfigEntry<bool> LayersEnabled,LayerAllObserved;
         internal ConfigEntry<bool>[] LayerKinds;
+        internal ConfigEntry<int> LayerMarkerScale,LayerGroupRadius;
         private LayerObserver layerObserver;
         private string layerScope;
         internal int LayerMask=>LayerKinds==null?0:Enumerable.Range(0,LayerKinds.Length).Where(i=>LayerKinds[i].Value).Aggregate(0,(mask,i)=>mask|(1<<i));
@@ -67,7 +68,9 @@ namespace ValheimNavigation
             Colors=new PinColorStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","colors"),m=>Logger.LogWarning(m));
             LayersEnabled=Config.Bind("Layers","Enabled",false,"Collect and show locally observed resources.");
             LayerAllObserved=Config.Bind("Layers","Include unexplored",false,"Explicit opt-in: include observed objects behind map fog.");
-            LayerKinds=new[]{Config.Bind("Layers","Copper",true),Config.Bind("Layers","Ancient roots",true),Config.Bind("Layers","Giant skulls",true)};
+            LayerKinds=LayerCatalog.Definitions.Select(d=>Config.Bind("Layers",d.En,LayerCatalog.DefaultVisible(d.Kind))).ToArray();
+            LayerMarkerScale=Config.Bind("Layers","Marker scale",100,new ConfigDescription("Observed layer marker size",new AcceptableValueRange<int>(75,150)));
+            LayerGroupRadius=Config.Bind("Layers","Grouping radius",48,new ConfigDescription("Same-kind group radius in map UI units",new AcceptableValueRange<int>(32,120)));
             Layers=new ObservedLayers(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","layers"),m=>Logger.LogWarning(m));
             layerObserver=new LayerObserver(m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
@@ -99,12 +102,13 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("Observed map layers","Слои карты","Beobachtete Kartenebenen"));
             s.AddToggle(LayersEnabled,()=>L("Collect and show resources","Собирать и показывать ресурсы","Ressourcen erfassen und anzeigen"));
             s.AddToggle(LayerAllObserved,()=>L("Include unexplored areas","Включая за туманом войны","Auch unerforschte Gebiete"));
-            for(int i=0;i<LayerKinds.Length;i++){var kind=(LayerKind)i;s.AddToggle(LayerKinds[i],()=>MapLayersView.Name(kind));}
+            s.AddSlider(LayerMarkerScale,()=>L("Layer marker size","Размер обозначений слоёв","Größe der Ebenensymbole"),75,150,v=>v+"%");
+            s.AddSlider(LayerGroupRadius,()=>L("Layer grouping radius","Радиус объединения слоёв","Gruppierungsradius"),32,120,v=>v+" px");
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 0.4.1 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.4.2 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {

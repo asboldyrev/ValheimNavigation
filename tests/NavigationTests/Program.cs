@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.IO;
 using ValheimNavigation;
@@ -179,6 +180,18 @@ static class Program
             skulls.Switch(null);
         }
         finally{if(Directory.Exists(skullDir))Directory.Delete(skullDir,true);}
+        Check((int)LayerKind.Copper==0&&(int)LayerKind.Root==1&&(int)LayerKind.Skull==2,"stable original layer IDs");
+        Check(LayerCatalog.Kinds.Length==27&&LayerCatalog.Kinds.Length<31,"mask capacity");
+        Check(LayerCatalog.Definitions.Select(d=>d.Kind).Distinct().Count()==LayerCatalog.Kinds.Length,"unique kind IDs");
+        Check(LayerCatalog.Kinds.Count(LayerCatalog.DefaultVisible)==3,"new layers opt-in");
+        Check(LayerCatalog.TryKind("MineRock_Tin(Clone)",out var tinKind)&&tinKind==LayerKind.Tin,"tin deposit");
+        Check(LayerCatalog.TryKind("Mistlands_DvergrTownEntrance2(Clone)",out var mineKind)&&mineKind==LayerKind.InfestedMine&&LayerCatalog.Get(mineKind).Location,"loaded location");
+        Check(!LayerCatalog.TryKind("CopperOre",out _)&&!LayerCatalog.TryKind("Raspberry",out _),"dropped items excluded");
+        var customRadius=new[]{
+            new LayerCandidate(new ObservedPoint(LayerKind.Tin,0,0),0,0),
+            new LayerCandidate(new ObservedPoint(LayerKind.Tin,1,0),50,0)
+        };
+        Check(LayerGrouping.Build(customRadius,32).Count==2&&LayerGrouping.Build(customRadius,64).Count==1,"configurable grouping radius");
         Console.WriteLine("Navigation tests passed.");
     }
 }
