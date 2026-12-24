@@ -25,6 +25,10 @@ namespace ValheimNavigation
         private readonly MapLayer mapLayer=new MapLayer();
         private readonly MapPinScale pinScale;
         private readonly MapPinColors pinColors;
+        private readonly MapMeasureView measure=new MapMeasureView();
+        private Button measureButton;
+        private TextMeshProUGUI measureStatus;
+        private bool measureWarned;
         private int draftColor;
         private Slider iconSlider,nameSlider;
         private TextMeshProUGUI iconPercentText,namePercentText;
@@ -87,7 +91,7 @@ namespace ValheimNavigation
         private const int PanelPad=UiLayout.PanelPadding, PanelGap=UiLayout.PanelGap;
         private const float InfoWidth=332, InfoHeight=186, ControlsWidth=310, ScaleWidth=178, Inset=12;
         private float hintsHeight,scaleX;
-        private static float ControlsHeight=>UiLayout.StackHeight(new float[]{34,34,34,30,30});
+        private static float ControlsHeight=>UiLayout.StackHeight(new float[]{34,34,34,30,30,30});
         private float StackHeight(int count,float rowHeight)=>UiLayout.StackHeight(count,rowHeight);
         private static readonly Minimap.PinType[] Categories={
             Minimap.PinType.Icon0,Minimap.PinType.Icon1,Minimap.PinType.Icon2,Minimap.PinType.Icon3,Minimap.PinType.Icon4,Minimap.PinType.Boss,Minimap.PinType.Death};
@@ -100,7 +104,10 @@ namespace ValheimNavigation
         private bool Active=>!broken&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy&&GamePins.Large&&config.EnhancedMap.Value&&!ModCore.SettingsOpen;
         internal bool BlockPointer()
         {
-            if(!Active)return false;
+            return Active&&(measure.Active||OverControls());
+        }
+        private bool OverControls()
+        {
             if(editing||toolMode!=0)return true;
             foreach(var r in blockers)if(r!=null&&r.gameObject.activeInHierarchy&&RectTransformUtility.RectangleContainsScreenPoint(r,Input.mousePosition))return true;
             return false;
@@ -109,7 +116,7 @@ namespace ValheimNavigation
         {
             try
             {
-                if(!Active||editing||toolMode!=0||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
+                if(!Active||editing||toolMode!=0||measure.Active||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
                 if(!MapBridge.TryCursor(out var point))return false;
                 // Do not change the vanilla click / check behavior of existing pins.
                 if(GamePins.UnderCursor(GamePins.ReadAll())!=null)return false;
@@ -156,7 +163,7 @@ namespace ValheimNavigation
         private void Border()=>U.Frame(canvas.Root,"Map frame",area);
         private void BuildFrame()
         {
-            Ui.Clear(canvas.Root);blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -181,6 +188,11 @@ namespace ValheimNavigation
             var center=Button(row,L("To player","К игроку","Zum Spieler"),()=>{if(Player.m_localPlayer!=null)MapBridge.Center(Player.m_localPlayer.transform.position);});center.interactable=MapBridge.CanCenter;
             iconSlider=BuildPinScaleSlider(controls,L("Pins","Иконки","Symbole"),config.MapIconScale,out iconPercentText);
             nameSlider=BuildPinScaleSlider(controls,L("Names","Названия","Namen"),config.MapNameScale,out namePercentText);
+            var measureRow=U.Row(controls,"Measure distance",4);Ui.Size(measureRow,h:30,flexH:0);
+            measureButton=Button(measureRow,L("Ruler","Линейка","Lineal"),()=>{if(Active&&!editing&&toolMode==0){measure.Toggle();UpdateMeasureButton();}});
+            Ui.Size((RectTransform)measureButton.transform,w:100,flexW:0);
+            measureStatus=Text(measureRow,"",TextRole.Caption,Tone.Ink,30);U.FitLabel(measureStatus);
+            UpdateMeasureButton();
             BuildHints();
             scaleBar=U.Panel(canvas.Root,"Map scale",Surface.Window,1);
             Ui.Place(scaleBar,Vector2.zero,Vector2.zero,scaleX,area.y+Inset,ScaleWidth,32);
@@ -191,6 +203,31 @@ namespace ValheimNavigation
             Ui.Stretch(scaleText.rectTransform,108,0,7,0);scaleText.overflowMode=TextOverflowModes.Overflow;
             filterKey=listKey="";dirty=true;
             if(editing)BuildEditor();else if(toolMode!=0)BuildTool();
+        }
+        private void UpdateMeasureButton()
+        {
+            if(measureButton==null)return;
+            U.ApplyAppearance(measureButton,measure.Active?ButtonAppearance.Selected:ButtonAppearance.Normal);
+            Ui.Set(measureButton.GetComponentInChildren<TextMeshProUGUI>(),measure.Active?L("Exit ruler","Выйти","Beenden"):L("Ruler","Линейка","Lineal"));
+        }
+        private void StopMeasure()
+        {
+            if(!measure.Active)return;
+            measure.Stop();UpdateMeasureButton();
+        }
+        private void TickMeasure(bool overControls)
+        {
+            try
+            {
+                measure.Poll(overControls);
+                Ui.Set(measureStatus,measure.Render(U,canvas.Root,area,factor,overControls));
+            }
+            catch(Exception e)
+            {
+                StopMeasure();
+                if(!measureWarned){measureWarned=true;warn("Map distance measurement: "+e);}
+                Ui.Set(measureStatus,L("Unavailable","Недоступно","Nicht verfügbar"));
+            }
         }
         private Slider BuildPinScaleSlider(Transform parent,string label,BepInEx.Configuration.ConfigEntry<int> setting,out TextMeshProUGUI value)
         {
@@ -251,7 +288,7 @@ namespace ValheimNavigation
             // and leave room for wrapped category chips at smaller UI sizes.
             float lower=area.y+Inset+ControlsHeight+8;
             float upper=area.yMax-120;
-            float button=Mathf.Clamp(Mathf.Floor((upper-lower-2*PanelPad-24-5*PanelGap)/5),36,48);
+            float button=Mathf.Clamp(Mathf.Floor((upper-lower-2*PanelPad-24-5*PanelGap)/5),32,48);
             float h=UiLayout.StackHeight(new float[]{24,button,button,button,button,button});
             selector=Panel("Pin types",area.xMax-w-Inset,Mathf.Max(lower,area.center.y-h/2),w,h);
             var label=Text(selector,L("PIN","МЕТКА","PIN"),TextRole.Caption,Tone.Accent,24);
@@ -316,7 +353,7 @@ namespace ValheimNavigation
         private void OpenTool(int mode)
         {
             if(!Active||editing||toolMode!=0||!MapBridge.CanCenter)return;
-            toolMode=mode;toolDraft="";searchPage=0;BuildTool();
+            StopMeasure();toolMode=mode;toolDraft="";searchPage=0;BuildTool();
             if(toolInput!=null)toolInput.ActivateInputField();
         }
         private void CloseTool()
@@ -403,7 +440,7 @@ namespace ValheimNavigation
         private void OpenEditor(Minimap.PinData pin,Vector3 point)
         {
             if(editing||toolMode!=0)return;
-            target=pin;newPin=pin==null;editing=true;position=point;
+            StopMeasure();target=pin;newPin=pin==null;editing=true;position=point;
             type=pin==null?MapBridge.SelectedType:pin.m_type;
             draft=pin?.m_name??"";originalKey=pin==null?"":GamePins.Key(pin);
             tracked=pin!=null&&store.Contains(originalKey);done=pin!=null&&pin.m_checked;
@@ -526,7 +563,8 @@ namespace ValheimNavigation
                 PrepareFilters();SuppressHud(Hud.instance);
                 string frame=ModCore.Revision+"|"+area+"|"+config.MapScale.Value;
                 if(frameKey!=frame||coordinates==null){BuildFrame();frameKey=frame;}
-                if(!BlockPointer()&&MapBridge.TryCursor(out var point))
+                bool overControls=OverControls();
+                if(!overControls&&MapBridge.TryCursor(out var point))
                 {
                     lastCursor=point;
                     if(!TextFocused&&(Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl))&&Input.GetKeyDown(KeyCode.C))CopyCursor(point);
@@ -550,6 +588,7 @@ namespace ValheimNavigation
                     string.Join(";",available.Select(p=>GamePins.Key(p)+":"+store.Contains(GamePins.Key(p))));
                 if(dirty||listKey!=lk){BuildList();listKey=lk;dirty=false;}
                 RefreshSearch(lk+"|"+ModCore.Revision);
+                TickMeasure(OverControls());
                 if(scrim!=null)scrim.SetAsLastSibling();
                 if(editor!=null)editor.SetAsLastSibling();
                 if(toolDialog!=null)toolDialog.SetAsLastSibling();
@@ -561,6 +600,7 @@ namespace ValheimNavigation
         {
             if(editing)CloseEditor();
             if(toolMode!=0)CloseTool();
+            StopMeasure();
             lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();pinColors.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }

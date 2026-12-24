@@ -1,4 +1,4 @@
-# ValheimNavigation 0.3.1 — experimental
+# ValheimNavigation 0.3.2 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -61,3 +61,7 @@ The bottom-left Map pins panel now includes Search and X/Z buttons, even while c
 ## 0.3.1 — local pin colors
 
 New/edit pin editor includes a default option and seven fixed colors. Applies only on successful Save, to locally owned standard saved pins. Cancel leaves color unchanged. Native icon and name presentation on the enhanced large map and the Navigation compass use the color; native opacity, checked state, minimap, data and cartography are unchanged. Colors are stored separately under BepInEx/config/ValheimNavigation/colors, scoped by world and character. Rename/type changes made in the enhanced editor migrate the color. Identical pin keys share a color; edits made outside this editor can orphan the old color entry. No shared/farm pin recoloring or multiplayer synchronization. Unity rendering and visual restoration require runtime testing. Coordinates and search are unchanged.
+
+## 0.3.2 — map ruler
+
+Toggle Ruler in the lower-right map controls. Click terrain to place A, move the cursor for a live horizontal X/Z distance, then click B to fix it. A third click starts the next measurement. Exit Ruler or close the map to clear both points; opening search/coordinates/pin editor also exits ruler. During ruler mode native pin click actions are suppressed, but normal drag/zoom is retained; clicks on controls and drags do not choose a point. The passive line and endpoint labels are projected by inverting the game's existing screen-to-world mapping and clipped to the map. No pin creation, exploration, world or server changes. The displayed distance is straight-line horizontal distance, not terrain path length. Tests cover point state, projection inversion, clipping and distance formatting; actual map input and projection require in-game testing. Existing settings and features are unchanged.

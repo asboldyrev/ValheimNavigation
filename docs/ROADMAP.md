@@ -17,3 +17,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 0.3.0 first pass: name search and coordinate centering. Next: local pin colors, distance measurement and temporary/prioritized goals.
 
 0.3.1 adds local colors for own standard pins. Next: distance measurement, temporary and prioritized goals.
+
+0.3.2 adds straight-line distance measurement on the large map. Next: temporary and prioritized compass targets.

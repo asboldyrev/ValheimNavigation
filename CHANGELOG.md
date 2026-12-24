@@ -69,3 +69,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Seven local pin colors plus native default, selected in the pin editor and committed only on save.
 - Tint native large-map icons and labels and Navigation compass markers; preserve alpha and restore map presentation on close.
 - Separate world/character-scoped color storage; migrate on enhanced editor rename/type change. No server, cartography or coordinate changes.
+
+## 0.3.2 (experimental)
+
+- Temporary map ruler with two points, live preview, fixed result and repeat measurement.
+- Native coordinate projection and clipped passive line; suppress native pin clicks only during ruler mode.
+- Add state/projection/clipping tests. No changes to saves, compass or server.
