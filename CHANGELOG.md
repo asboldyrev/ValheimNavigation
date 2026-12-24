@@ -20,3 +20,10 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Four compact map information rows and icon copy controls; Ctrl+C at map cursor.
 - Individual compact category buttons with dimmed hidden state.
 - Native pin selector, public position and cartography toggle, scale bar and keyboard/mouse hints.
+
+## 0.2.2 (experimental)
+
+- Opaque map chrome and common information panel; flat inner rows.
+- Equal vertical padding and explicit button/row heights; adaptive pin list pagination.
+- Compact bottom hints aligned with scale, dark switch tracks, larger selected pin controls.
+- Opaque decorative frame around map; no texture or projection changes.

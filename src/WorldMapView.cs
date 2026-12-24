@@ -41,6 +41,10 @@ namespace ValheimNavigation
         private Rect area;
         private float factor;
         private const int PageSize=6;
+        private const int PanelPad=12, PanelGap=6;
+        private const float InfoWidth=332, InfoHeight=186, ControlsWidth=310, ScaleWidth=178, Inset=12;
+        private float hintsHeight,scaleX;
+        private float StackHeight(int count,float rowHeight)=>2*PanelPad+count*rowHeight+Math.Max(0,count-1)*PanelGap;
         private static readonly Minimap.PinType[] Categories={
             Minimap.PinType.Icon0,Minimap.PinType.Icon1,Minimap.PinType.Icon2,Minimap.PinType.Icon3,Minimap.PinType.Icon4,Minimap.PinType.Boss,Minimap.PinType.Death};
         private static string L(string en,string ru,string de)=>NavigationPlugin.L(en,ru,de);
@@ -86,9 +90,9 @@ namespace ValheimNavigation
         }
         private RectTransform Panel(string name,float x,float y,float w,float h)
         {
-            var r=U.Panel(canvas.Root,name,Surface.Window,ModCore.PanelAlpha,true);
+            var r=U.Panel(canvas.Root,name,Surface.Window,1,true);
             Ui.Place(r,Vector2.zero,Vector2.zero,x,y,w,h);
-            U.Vertical(r,6,4);blockers.Add(r);return r;
+            U.Vertical(r,PanelPad,PanelGap);blockers.Add(r);return r;
         }
         private void Remove(ref RectTransform r)
         {
@@ -107,49 +111,57 @@ namespace ValheimNavigation
         }
         private static string Pair(Vector3 v)=>"X "+v.x.ToString("0")+"   Z "+v.z.ToString("0");
         private static string CopyPair(Vector3 v)=>v.x.ToString("0",System.Globalization.CultureInfo.InvariantCulture)+", "+v.z.ToString("0",System.Globalization.CultureInfo.InvariantCulture);
+        private void Rail(Transform parent,float x,float y,float w,float h,Color color)
+        {
+            var edge=Ui.Node(parent,"Frame rail");
+            Ui.Place(edge,Vector2.zero,Vector2.zero,x,y,w,h);
+            var im=edge.gameObject.AddComponent<Image>();im.color=color;im.raycastTarget=false;
+        }
+        private void Ring(Transform root,float x,float y,float w,float h,float thickness,Color color)
+        {
+            Rail(root,x,y,w,thickness,color);
+            Rail(root,x,y+h-thickness,w,thickness,color);
+            Rail(root,x,y+thickness,thickness,h-2*thickness,color);
+            Rail(root,x+w-thickness,y+thickness,thickness,h-2*thickness,color);
+        }
         private void Border()
         {
-            var frame=Ui.Node(canvas.Root,"Map frame");Ui.Place(frame,Vector2.zero,Vector2.zero,area.x,area.y,area.width,area.height);
-            for(int i=0;i<4;i++)
-            {
-                var edge=Ui.Node(frame,"Edge");
-                if(i==0)Ui.Place(edge,Vector2.zero,Vector2.zero,0,0,area.width,2);
-                if(i==1)Ui.Place(edge,new Vector2(0,1),new Vector2(0,1),0,0,area.width,2);
-                if(i==2)Ui.Place(edge,Vector2.zero,Vector2.zero,0,0,2,area.height);
-                if(i==3)Ui.Place(edge,new Vector2(1,0),new Vector2(1,0),0,0,2,area.height);
-                var im=edge.gameObject.AddComponent<Image>();im.color=U.C(Tone.Border);im.raycastTarget=false;
-            }
+            var frame=Ui.Node(canvas.Root,"Map frame");
+            Ui.Place(frame,Vector2.zero,Vector2.zero,area.x,area.y,area.width,area.height);
+            Ring(frame,-10,-10,area.width+20,area.height+20,12,U.C(Tone.Well));
+            Ring(frame,-9,-9,area.width+18,area.height+18,2,U.C(Tone.Border));
+            Ring(frame,-3,-3,area.width+6,area.height+6,2,U.C(Tone.Accent));
         }
         private void BuildFrame()
         {
             Ui.Clear(canvas.Root);blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=null;nameInput=null;selectorKey="";
             Border();
-            float w=Mathf.Min(320,area.width-24);
-            float top=area.yMax-10;
-            coordinates=Ui.Node(canvas.Root,"Map information");Ui.Place(coordinates,Vector2.zero,Vector2.zero,area.x+10,top-154,w,154);
-            U.Vertical(coordinates,0,4);
+            float w=InfoWidth;
+            float top=area.yMax-Inset;
+            coordinates=Panel("Map information",area.x+Inset,top-InfoHeight,w,InfoHeight);
             var title=InfoRow("World clock",w);
-            clockText=Text(title,"",TextRole.Body,Tone.Accent,32);FitInfo(clockText);
-            var biome=InfoRow("Biome",w);biomeText=Text(biome,"",TextRole.Body,Tone.Ink,32);FitInfo(biomeText);
+            clockText=Text(title,"",TextRole.Body,Tone.Accent,26);FitInfo(clockText);
+            var biome=InfoRow("Biome",w);biomeText=Text(biome,"",TextRole.Body,Tone.Ink,26);FitInfo(biomeText);
             var player=InfoRow("Player coordinates",w);
-            playerText=Text(player,"",TextRole.Data,Tone.Ink,32);FitInfo(playerText);
+            playerText=Text(player,"",TextRole.Data,Tone.Ink,26);FitInfo(playerText);
             CopyButton(player,()=>{if(Player.m_localPlayer!=null){GUIUtility.systemCopyBuffer=CopyPair(Player.m_localPlayer.transform.position);}});
             var cursor=InfoRow("Cursor coordinates",w);
-            cursorText=Text(cursor,"",TextRole.Data,Tone.Ink,32);FitInfo(cursorText);
+            cursorText=Text(cursor,"",TextRole.Data,Tone.Ink,26);FitInfo(cursorText);
             CopyButton(cursor,()=>{if(lastCursor.HasValue)CopyCursor(lastCursor.Value);});
-            float cw=Mathf.Min(285,area.width-24);
-            controls=Panel("Map controls",area.xMax-cw-10,area.y+10,cw,116);
+            float cw=ControlsWidth;
+            controls=Panel("Map controls",area.xMax-cw-Inset,area.y+Inset,cw,StackHeight(3,34));
             publicButton=Switch(controls,L("Visible to other players","Виден другим игрокам","Für andere sichtbar"),()=>ToggleGame(chrome.Public),out publicText,out publicSwitch,out publicKnob);
             sharedButton=Switch(controls,L("Cartography table","Стол картографа","Kartentisch"),()=>ToggleGame(chrome.Shared),out sharedText,out sharedSwitch,out sharedKnob);
-            var row=U.Row(controls,"Controls",4);
+            var row=U.Row(controls,"Controls",PanelGap);Ui.Size(row,h:34,flexH:0);
             var minus=Button(row,"−",()=>MapBridge.ChangeZoom(1.25f));Ui.Size((RectTransform)minus.transform,w:42,flexW:0);minus.interactable=MapBridge.CanZoom;
             var plus=Button(row,"+",()=>MapBridge.ChangeZoom(.8f));Ui.Size((RectTransform)plus.transform,w:42,flexW:0);plus.interactable=MapBridge.CanZoom;
             var center=Button(row,L("To player","К игроку","Zum Spieler"),()=>{if(Player.m_localPlayer!=null)MapBridge.Center(Player.m_localPlayer.transform.position);});center.interactable=MapBridge.CanCenter;
             BuildHints();
-            scaleBar=U.Panel(canvas.Root,"Map scale",Surface.Window,ModCore.PanelAlpha);
-            Ui.Place(scaleBar,new Vector2(0,0),new Vector2(0,0),Mathf.Min(area.center.x-89,area.xMax-cw-196),area.y+10,178,28);
-            scaleLine=Ui.Node(scaleBar,"Scale line");Ui.Place(scaleLine,Vector2.zero,Vector2.zero,8,11,100,5);
+            scaleBar=U.Panel(canvas.Root,"Map scale",Surface.Window,1);
+            Ui.Place(scaleBar,Vector2.zero,Vector2.zero,scaleX,area.y+Inset,ScaleWidth,32);
+            blockers.Add(scaleBar);
+            scaleLine=Ui.Node(scaleBar,"Scale line");Ui.Place(scaleLine,Vector2.zero,Vector2.zero,10,13,100,5);
             var line=scaleLine.gameObject.AddComponent<Image>();line.color=U.C(Tone.Accent);line.raycastTarget=false;
             scaleText=U.Text(scaleBar,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.MidlineRight,false);
             Ui.Stretch(scaleText.rectTransform,108,0,7,0);scaleText.overflowMode=TextOverflowModes.Overflow;
@@ -159,8 +171,9 @@ namespace ValheimNavigation
         private Vector3? lastCursor;
         private RectTransform InfoRow(string name,float w)
         {
-            var r=U.Panel(coordinates,name,Surface.Window,ModCore.PanelAlpha,true);
-            Ui.Size(r,w:w,h:35,flexH:0);U.Horizontal(r,5,4);blockers.Add(r);return r;
+            var r=Ui.Node(coordinates,name);
+            var bg=r.gameObject.AddComponent<Image>();bg.color=U.C(Tone.Well);bg.raycastTarget=true;
+            Ui.Size(r,h:36,flexW:1,flexH:0);U.Horizontal(r,6,5);return r;
         }
         private void FitInfo(TextMeshProUGUI t)
         {
@@ -170,13 +183,15 @@ namespace ValheimNavigation
         }
         private Button Switch(Transform parent,string label,Action action,out TextMeshProUGUI text,out Image track,out RectTransform knob)
         {
-            var b=Button(parent,label,action);
+            var b=Button(parent,label,action);Ui.Size((RectTransform)b.transform,h:34,flexH:0);
             text=b.GetComponentInChildren<TextMeshProUGUI>();
-            Ui.Stretch(text.rectTransform,42,1,6,1);
+            Ui.Stretch(text.rectTransform,56,1,7,1);
             text.alignment=TextAlignmentOptions.MidlineLeft;
-            var r=Ui.Node(b.transform,"Switch track");Ui.Place(r,new Vector2(0,.5f),new Vector2(0,.5f),7,0,29,15);
-            track=r.gameObject.AddComponent<Image>();track.raycastTarget=false;
-            knob=Ui.Node(r,"Switch knob");Ui.Place(knob,new Vector2(0,.5f),new Vector2(0,.5f),2,0,11,11);
+            var r=Ui.Node(b.transform,"Switch outline");Ui.Place(r,new Vector2(0,.5f),new Vector2(0,.5f),8,0,38,20);
+            var outline=r.gameObject.AddComponent<Image>();outline.color=U.C(Tone.Border);outline.raycastTarget=false;
+            var inner=Ui.Node(r,"Switch track");Ui.Stretch(inner,1,1,1,1);
+            track=inner.gameObject.AddComponent<Image>();track.raycastTarget=false;
+            knob=Ui.Node(r,"Switch knob");Ui.Place(knob,new Vector2(0,.5f),new Vector2(0,.5f),3,0,14,14);
             var im=knob.gameObject.AddComponent<Image>();im.color=U.C(Tone.Ink);im.raycastTarget=false;
             return b;
         }
@@ -184,8 +199,9 @@ namespace ValheimNavigation
         {
             bool on=t!=null&&t.isOn;
             b.interactable=t!=null&&t.gameObject.activeInHierarchy&&t.interactable;
-            track.color=U.C(on?Tone.Success:Tone.Muted);
-            knob.anchoredPosition=new Vector2(on?16:2,0);
+            track.color=on?Color.Lerp(U.C(Tone.Well),U.C(Tone.Success),.36f):U.C(Tone.Well);
+            knob.anchoredPosition=new Vector2(on?21:3,0);
+            knob.GetComponent<Image>().color=U.C(on?Tone.Ink:Tone.Muted);
         }
         private void CopyButton(Transform parent,Action action)
         {
@@ -205,11 +221,17 @@ namespace ValheimNavigation
         private void BuildHints()
         {
             string[] labels={L("Pin  2×LMB","Метка  2×ЛКМ","Markierung  2×LMB"),L("Cross off  LMB","Зачеркнуть  ЛКМ","Abhaken  LMB"),L("Remove  RMB","Удалить  ПКМ","Entfernen  RMB"),L("Ping  MMB","Пинг  СКМ","Ping  MMB"),L("Copy  Ctrl+C","Копировать  Ctrl+C","Kopieren  Ctrl+C"),L("Close  ","Закрыть  ","Schließen  ")+MapBridge.MapKey()};
-            float w=Mathf.Min(900,area.width-305);
-            hints=U.Panel(canvas.Root,"Key hints",Surface.Window,ModCore.PanelAlpha,false);
-            Ui.Place(hints,Vector2.zero,Vector2.zero,area.x+10,area.y+47,w,32);
-            var text=U.Text(hints,string.Join("   ·   ",labels),TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);
-            Ui.Stretch(text.rectTransform,5,1,5,1);text.enableAutoSizing=true;text.fontSizeMin=9;text.fontSizeMax=U.M.Caption;
+            hints=U.Panel(canvas.Root,"Key hints",Surface.Window,1,false);
+            var text=U.Text(hints,string.Join("   ·   ",labels),TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,true);
+            float maxWidth=Mathf.Max(150,area.width-ControlsWidth-ScaleWidth-4*Inset-12);
+            float w=Mathf.Min(maxWidth,Mathf.Ceil(text.GetPreferredValues(text.text,10000,0).x)+24);
+            float contentHeight=text.GetPreferredValues(text.text,Mathf.Max(1,w-24),0).y;
+            hintsHeight=Mathf.Max(32,Mathf.Ceil(contentHeight)+18);
+            Ui.Place(hints,Vector2.zero,Vector2.zero,area.x+Inset,area.y+Inset,w,hintsHeight);
+            Ui.Stretch(text.rectTransform,12,8,12,8);
+            blockers.Add(hints);
+            float maxScaleX=area.xMax-ControlsWidth-ScaleWidth-2*Inset;
+            scaleX=Mathf.Min(maxScaleX,Mathf.Max(area.center.x-ScaleWidth/2,area.x+Inset+w+12));
         }
         private void UpdateScale()
         {
@@ -223,25 +245,48 @@ namespace ValheimNavigation
             scaleLine.sizeDelta=new Vector2((float)(100*nice/distance),5);
             Ui.Set(scaleText,nice>=1000?(nice/1000).ToString("0.#")+" "+L("km","км","km"):nice.ToString("0.#")+" "+L("m","м","m"));
         }
+        private Button TypeButton(Transform parent,Minimap.PinType cat,bool selected,Action action,float size,float iconSize)
+        {
+            var b=Button(parent,"",action,selected);
+            Ui.Size((RectTransform)b.transform,h:size,flexH:0);
+            if(selected)
+            {
+                var bg=(Image)b.targetGraphic;bg.sprite=null;bg.type=Image.Type.Simple;
+                var colors=b.colors;colors.normalColor=U.C(Tone.Accent);
+                colors.selectedColor=colors.normalColor;colors.highlightedColor=U.C(Tone.Focus);
+                colors.pressedColor=U.C(Tone.Pressed);b.colors=colors;
+                bg.color=colors.normalColor;
+            }
+            var sprite=MapBridge.Icon(cat);
+            if(sprite!=null)
+            {
+                var node=Ui.Node(b.transform,"Icon");
+                Ui.Place(node,new Vector2(.5f,.5f),new Vector2(.5f,.5f),0,0,iconSize,iconSize);
+                var img=node.gameObject.AddComponent<Image>();img.sprite=sprite;img.preserveAspect=true;img.raycastTarget=false;
+                img.color=U.C(selected?Tone.Well:Tone.Ink);
+            }
+            else
+            {
+                var t=b.GetComponentInChildren<TextMeshProUGUI>();Ui.Set(t,Cat(cat));t.color=U.C(selected?Tone.Well:Tone.Ink);
+            }
+            return b;
+        }
         private void BuildSelector()
         {
             Remove(ref selector);
-            selector=Panel("Pin types",area.xMax-54,area.center.y-100,44,200);
+            const float w=76,button=48;
+            float h=2*PanelPad+24+5*button+5*PanelGap;
+            selector=Panel("Pin types",area.xMax-w-Inset,area.center.y-h/2,w,h);
+            var label=Text(selector,L("PIN","МЕТКА","PIN"),TextRole.Caption,Tone.Accent,24);
+            label.alignment=TextAlignmentOptions.Center;
             foreach(var cat in MapBridge.Standard)
-            {
-                var b=Button(selector,"",()=>{MapBridge.SelectType(cat);selectorKey="";},MapBridge.SelectedType==cat);
-                Ui.Size((RectTransform)b.transform,h:34,flexH:0);
-                var sprite=MapBridge.Icon(cat);
-                if(sprite!=null){var node=Ui.Node(b.transform,"Icon");Ui.Place(node,new Vector2(.5f,.5f),new Vector2(.5f,.5f),0,0,23,23);var img=node.gameObject.AddComponent<Image>();img.sprite=sprite;img.preserveAspect=true;img.raycastTarget=false;}
-                else Ui.Set(b.GetComponentInChildren<TextMeshProUGUI>(),Cat(cat));
-            }
+                TypeButton(selector,cat,MapBridge.SelectedType==cat,()=>{MapBridge.SelectType(cat);selectorKey="";},button,32);
         }
         private void BuildFilters(List<Minimap.PinData> all)
         {
             foreach(var r in filterButtons)blockers.Remove(r);
             filterButtons.Clear();Remove(ref filters);
-            float left=area.x+338,right=area.xMax-10,top=area.yMax-10;
-            if(right-left<160){left=area.x+10;top-=162;}
+            float left=area.x+InfoWidth+2*Inset,right=area.xMax-Inset,top=area.yMax-Inset;
             filters=Ui.Node(canvas.Root,"Pin categories");
             Ui.Place(filters,Vector2.zero,Vector2.zero,0,0,0,0);
             float x=left,y=top-31;
@@ -267,10 +312,11 @@ namespace ValheimNavigation
             if(!cats.Contains(category)){category=-1;page=0;}
             var filtered=available.Where(p=>category==-1||(category==-2?!p.m_save:(p.m_save&&(int)p.m_type==category)))
                 .OrderBy(p=>GamePins.Name(p),StringComparer.CurrentCultureIgnoreCase).ThenBy(GamePins.Key,StringComparer.Ordinal).ToList();
-            int pages=Math.Max(1,(filtered.Count+PageSize-1)/PageSize);page=Mathf.Clamp(page,0,pages-1);
-            var items=filtered.Skip(page*PageSize).Take(PageSize).ToArray();
-            float h=expanded?122+Math.Max(1,items.Length)*34:44;
-            list=Panel("Map targets",area.x+10,area.y+85,w,h);
+            int rowsPerPage=Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-3*30-3*PanelGap-10)/(30+PanelGap)),1,PageSize);
+            int pages=Math.Max(1,(filtered.Count+rowsPerPage-1)/rowsPerPage);page=Mathf.Clamp(page,0,pages-1);
+            var items=filtered.Skip(page*rowsPerPage).Take(rowsPerPage).ToArray();
+            float h=StackHeight(expanded?3+Math.Max(1,items.Length):1,30);
+            list=Panel("Map targets",area.x+Inset,area.y+Inset+hintsHeight+PanelGap+4,w,h);
             Button(list,(expanded?"− ":"+ ")+L("Map pins","Метки карты","Kartenmarkierungen")+" · "+available.Count,()=>{expanded=!expanded;dirty=true;});
             if(!expanded)return;
             var catLabel=category==-1?L("All","Все","Alle"):category==-2?L("Farms","Фермы","Farmen"):Cat((Minimap.PinType)category);
@@ -278,13 +324,13 @@ namespace ValheimNavigation
             if(items.Length==0)Text(list,L("No pins in category","Нет меток в категории","Keine Markierungen"),TextRole.Caption,Tone.Muted,30);
             foreach(var pin in items)
             {
-                var row=U.Row(list,"Pin",4);string key=GamePins.Key(pin);bool selected=store.Contains(key);
+                var row=U.Row(list,"Pin",4);Ui.Size(row,h:30,flexH:0);string key=GamePins.Key(pin);bool selected=store.Contains(key);
                 var track=Button(row,selected?"✓":"○",()=>{store.Toggle(key);dirty=true;},selected);Ui.Size((RectTransform)track.transform,w:32,flexW:0);track.interactable=store.Ready;
                 var label=Button(row,GamePins.Name(pin),()=>{MapBridge.Center(pin.m_pos);});label.interactable=MapBridge.CanCenter;
                 var edit=Button(row,MapBridge.OwnEditable(pin)?L("Edit","Изм.","Edit"):L("Info","Инфо","Info"),()=>OpenEditor(pin,pin.m_pos));
                 Ui.Size((RectTransform)edit.transform,w:54,flexW:0);
             }
-            var navigation=U.Row(list,"Pages",4);
+            var navigation=U.Row(list,"Pages",4);Ui.Size(navigation,h:30,flexH:0);
             var prev=Button(navigation,"‹",()=>{page=Math.Max(0,page-1);dirty=true;});prev.interactable=page>0;
             var number=U.Text(navigation,(page+1)+" / "+pages,TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);Ui.Size(number.rectTransform,w:60,h:30);
             var next=Button(navigation,"›",()=>{page=Math.Min(pages-1,page+1);dirty=true;});next.interactable=page+1<pages;
@@ -308,7 +354,7 @@ namespace ValheimNavigation
             scrim=Ui.Node(canvas.Root,"Editor input blocker");Ui.Stretch(scrim);
             var overlay=scrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
             bool editable=newPin||MapBridge.OwnEditable(target)&&MapBridge.CanEdit;
-            float w=Mathf.Min(350,area.width-20),h=editable?300:172;
+            float w=Mathf.Min(380,area.width-24),h=editable?2*PanelPad+28+24+36+42+20+30+30+30+7*PanelGap:2*PanelPad+28+24+28+30+30+4*PanelGap;
             editor=Panel("Pin editor",area.center.x-w/2,area.center.y-h/2,w,h);
             editor.SetAsLastSibling();
             Text(editor,newPin?L("New pin","Новая метка","Neue Markierung"):editable?L("Edit pin","Редактирование метки","Markierung bearbeiten"):L("Pin information","Информация о метке","Markierungsinfo"),TextRole.Title,Tone.Accent,28);
@@ -321,20 +367,15 @@ namespace ValheimNavigation
                 nameInput=input.gameObject.AddComponent<TMP_InputField>();nameInput.targetGraphic=input.GetComponent<Image>();
                 nameInput.textViewport=clip;nameInput.textComponent=text;nameInput.characterLimit=80;nameInput.lineType=TMP_InputField.LineType.SingleLine;
                 nameInput.SetTextWithoutNotify(draft);nameInput.onValueChanged.AddListener(v=>draft=v);
-                var icons=U.Row(editor,"Standard types",4);
+                var icons=U.Row(editor,"Standard types",4);Ui.Size(icons,h:42,flexH:0);
                 foreach(var cat in MapBridge.Standard)
-                {
-                    var b=Button(icons,"",()=>{type=cat;BuildEditor();},type==cat);
-                    var sprite=MapBridge.Icon(cat);
-                    if(sprite!=null){var node=Ui.Node(b.transform,"Vanilla icon");Ui.Place(node,new Vector2(.5f,.5f),new Vector2(.5f,.5f),0,0,22,22);var img=node.gameObject.AddComponent<Image>();img.sprite=sprite;img.preserveAspect=true;img.raycastTarget=false;}
-                    else Ui.Set(b.GetComponentInChildren<TextMeshProUGUI>(),Cat(cat));
-                }
+                    TypeButton(icons,cat,type==cat,()=>{type=cat;BuildEditor();},42,28);
                 Text(editor,Cat(type),TextRole.Caption,Tone.Muted,20);
                 Button(editor,(done?"✓ ":"○ ")+L("Crossed out","Зачёркнута","Abgehakt"),()=>{done=!done;BuildEditor();},done);
             }
             else Text(editor,GamePins.Name(target),TextRole.Body,Tone.Ink,28);
             var track=Button(editor,(tracked?"✓ ":"○ ")+L("Show on compass","Показывать на компасе","Auf Kompass anzeigen"),()=>{tracked=!tracked;BuildEditor();},tracked);track.interactable=store.Ready;
-            var row=U.Row(editor,"Actions",5);
+            var row=U.Row(editor,"Actions",5);Ui.Size(row,h:30,flexH:0);
             Button(row,L("Save","Сохранить","Speichern"),SaveEditor);
             Button(row,L("Cancel","Отмена","Abbrechen"),CloseEditor);
         }

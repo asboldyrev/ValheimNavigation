@@ -1,4 +1,4 @@
-# ValheimNavigation 0.2.1 — experimental
+# ValheimNavigation 0.2.2 — experimental
 
 Client-only navigation mod using ValheimModCore 0.1.2. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -29,3 +29,7 @@ Native map overlay: map border, player and last hovered coordinates with copy ac
 Mutually exclusive map UI: reversible hiding of known vanilla IconPanel/IconPanel2, KeyHints, PublicPanel, SharedPanel and biome text using CanvasGroup. Original controls remain alive and are restored on close, disable, failure or unsupported layout. The map texture, pin roots and interaction surface remain vanilla. Four information rows, compact categories, native icon selector, original public-position and shared-map toggles, keyboard/mouse hints, metric scale measured from screen-to-world mapping. Ctrl+C over map terrain copies cursor coordinates; copy icons also available. Original map key binding queried when available (M fallback). No custom map data or server changes. Unsupported hierarchy or small canvas falls back to vanilla only. Runtime testing required for panel names, toggle availability, input and rendering. Map scale and pin/name scaling are separate features; latter remain planned.
 
 Vanilla control discovery is cached per map opening. The public and shared switches reflect the original controls and never bypass their normal handlers. The two switch controls are disabled when the original toggle is unavailable or not interactable.
+
+## 0.2.2 — map layout polish
+
+Opaque map panels (independent of global HUD opacity), grouped four-row map information, 12-unit symmetric padding and explicit layout heights, compact content-sized keyboard hints on the scale baseline, dark high-contrast switches, larger standard pin selector with solid gold selected state, and an opaque multi-line perimeter frame. Biome behavior, map projection and vanilla map data are unchanged. Test actual rendering at different Core/map scales and languages.
