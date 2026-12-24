@@ -37,6 +37,19 @@ namespace ValheimNavigation
             if(!keys.Remove(key))keys.Add(key);
             dirty=true;Flush();
         }
+        internal void Set(string key,bool value)
+        {
+            if(!Ready)return;
+            bool changed=value?keys.Add(key):keys.Remove(key);
+            if(changed){dirty=true;Flush();}
+        }
+        internal void Replace(string previous,string next,bool tracked)
+        {
+            if(!Ready)return;
+            if(previous!=next)keys.Remove(previous);
+            if(tracked)keys.Add(next);else keys.Remove(next);
+            dirty=true;Flush();
+        }
         internal void Clear(){if(!Ready)return;keys.Clear();dirty=true;Flush();}
         internal void Flush()
         {

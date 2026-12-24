@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.1.1")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.2.0")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -22,6 +22,9 @@ namespace ValheimNavigation
         private TrackingStore store;
         private CompassView compass;
         private PinPicker picker;
+        private WorldMapView worldMap;
+        internal ConfigEntry<bool> EnhancedMap;
+        internal ConfigEntry<int> MapScale;
         private List<Minimap.PinData> pins=new List<Minimap.PinData>();
         private float nextScan;
         private bool warned;
@@ -38,6 +41,8 @@ namespace ValheimNavigation
             Fade=Config.Bind("Compass","Fade distant pins",true);
             CameraHeading=Config.Bind("Compass","Camera heading",true);
             MapPicker=Config.Bind("Map","Show tracking panel",true);
+            EnhancedMap=Config.Bind("Map","Enhanced interface",true,"Show Core map tools; turn off for the vanilla map and original target picker.");
+            MapScale=Config.Bind("Map","Relative scale",100,new ConfigDescription("Map controls scale relative to Core",new AcceptableValueRange<int>(65,150)));
             FarmPins=Config.Bind("Map","Include FarmChunk pins",true,"Include last observed temporary farm pins from optional FarmChunkClient.");
             MarkerScale=Int("Marker scale",100,75,150);
             farmSource=new FarmPinSource(m=>Logger.LogWarning(m));
@@ -48,6 +53,7 @@ namespace ValheimNavigation
             var track=Config.Bind("Keys","Track pin under cursor",new KeyboardShortcut(KeyCode.None));
             store=new TrackingStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","tracking"),m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
+            worldMap=new WorldMapView(this,store,m=>Logger.LogWarning(m));
             registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
             var s=registration.AddSection(()=>L("Compass","Компас","Kompass"));
             s.AddToggle(Show,()=>L("Show compass","Показывать компас","Kompass anzeigen"));
@@ -66,11 +72,14 @@ namespace ValheimNavigation
             s.AddToggle(Checked,()=>L("Show crossed-out pins","Показывать зачёркнутые метки","Abgehakte Markierungen"));
             s.AddToggle(Fade,()=>L("Fade distant pins","Затухание дальних меток","Entfernte Markierungen verblassen"));
             s.AddSlider(Range,()=>L("Maximum distance","Максимальное расстояние","Maximale Entfernung"),100,10000,v=>v+" m");
+            s=registration.AddSection(()=>L("World map","Карта мира","Weltkarte"));
+            s.AddToggle(EnhancedMap,()=>L("Enhanced map interface","Новый интерфейс карты","Erweiterte Kartenoberfläche"));
+            s.AddSlider(MapScale,()=>L("Map controls scale","Масштаб интерфейса карты","Größe der Kartenbedienelemente"),65,150,v=>v+"%");
             s.AddToggle(MapPicker,()=>L("Map tracking panel","Панель целей на карте","Zielliste auf Karte"));
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
-            Logger.LogInfo("ValheimNavigation 0.1.1 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.2.0 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -78,7 +87,7 @@ namespace ValheimNavigation
             try
             {
                 var pin=GamePins.UnderCursor(ReadPins());
-                if(pin!=null){store.Toggle(GamePins.Key(pin));picker.Invalidate();}
+                if(pin!=null){store.Toggle(GamePins.Key(pin));picker.Invalidate();worldMap?.Invalidate();}
             }
             catch(Exception e){Logger.LogWarning("Cursor tracking unavailable: "+e.Message);}
         }
@@ -97,7 +106,7 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();store.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();store.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
@@ -106,7 +115,16 @@ namespace ValheimNavigation
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 bool map=GamePins.Large;
-                if(map&&MapPicker.Value&&!ModCore.SettingsOpen)picker.Render(pins,player.transform.position);else picker.Hide();
+                if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)
+                {
+                    picker.Hide();
+                    if(!worldMap.Render(pins,player.transform.position)&&MapPicker.Value)picker.Render(pins,player.transform.position);
+                }
+                else
+                {
+                    worldMap.Hide();
+                    if(map&&MapPicker.Value&&!ModCore.SettingsOpen)picker.Render(pins,player.transform.position);else picker.Hide();
+                }
                 if(!Show.Value||map){compass.Hide();return;}
                 var forward=player.transform.forward;
                 if(CameraHeading.Value&&GameCamera.instance!=null)forward=GameCamera.instance.transform.forward;
@@ -116,10 +134,10 @@ namespace ValheimNavigation
             }
             catch(Exception e)
             {
-                compass.Hide();picker.Hide();
+                compass.Hide();picker.Hide();worldMap?.Hide();
                 if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
             }
         }
-        private void OnDestroy(){store?.Flush();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+        private void OnDestroy(){store?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
     }
 }

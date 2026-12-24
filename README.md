@@ -1,4 +1,4 @@
-# ValheimNavigation 0.1.1 — experimental
+# ValheimNavigation 0.2.0 — experimental
 
 Client-only navigation mod using ValheimModCore 0.1.2. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -19,3 +19,7 @@ Runtime checklist: compass north seam, camera/player heading, map selection and 
 .NET SDK 8, sibling checkout of ValheimModCore at a6dde6456e4517f2b9c47b2a8f6799f78fe9fe92 (public Core 0.1.2 source). CI builds against the same reference assemblies as FarmChunkClient. Run tests/NavigationTests, restore/build src/ValheimNavigation.csproj and run package_mod.py. The package contains only the navigation DLL; dependencies are separate.
 
 See docs/ROADMAP.md. MIT; original implementation, no third-party mod code or assets copied. Vanilla pin sprites are referenced at runtime.
+
+## 0.2.0 — enhanced world map (first pass)
+
+Native map overlay: map border, player and last hovered coordinates with copy actions, category counts and vanilla type filters, zoom and center controls, expandable categorized pin list, standard pin editor and compass tracking. Double-click empty terrain with a standard icon selected to open the editor; existing pins are editable from the list. Only locally owned standard saved pins can be renamed, recolored by type (standard icon selection only) or crossed out; shared, special and farm pins are informational and can be tracked locally. New pins use the game's AddPin API. Tracking is migrated on editor rename/type change. Vanilla map texture, fog, pings, normal click behavior, cartography, and native side controls remain. Category buttons call the game's filters (also affect minimap); farms are a separate list category but use their native dot icon filter on the map. No custom pin IDs or local color metadata yet. The enhanced interface can be disabled independently; if map API/size is unsupported it falls back to the original target picker. Map controls have separate relative scale. Mouse/keyboard-first; controller and touch behavior not yet tested. Search, coordinate jump, independent icon/name scale, local colors and full replacement of vanilla controls are follow-up work. World data overlays are not implemented. Verify double-click, ordinary left/right clicks and pings, input focus, pin edits and shared-map compatibility in-game. Core and FarmChunk remain unchanged.

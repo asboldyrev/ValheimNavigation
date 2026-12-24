@@ -9,3 +9,5 @@
 Keep vanilla pin format and cartography compatible. Additional styling/metadata remains local. No new custom pin IDs in vanilla save format. Preserve FarmChunkClient's existing temporary pins on vanilla map; future optional layer integration, no hard dependency or changes to FarmChunkClient now. Core remains unchanged.
 
 SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and MapCoordinatesDisplay are functional references. No third-party mod DLL dependencies.
+
+0.2.0 first pass implements native-map overlay, coordinates, standard category filters, editor and tracking. Remaining map styling, independent map icon/name scale, local pin colors, search and coordinate jump are follow-up iterations; keep native controls until game runtime checks succeed.

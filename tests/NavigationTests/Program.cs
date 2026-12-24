@@ -27,7 +27,9 @@ static class Program
             s.Switch("world-b\nplayer-a");Check(!s.Contains(key),"world isolation");
             s.Switch("world-a\nplayer-b");Check(!s.Contains(key),"character isolation");
             s.Switch("world-a\nplayer-a");Check(s.Contains(key),"reload");
-            s.Toggle(key);var other=new TrackingStore(dir,m=>throw new Exception(m));other.Switch("world-a\nplayer-a");Check(!other.Contains(key),"untrack persisted");
+            var changed=NavigationMath.PinKey(1,2,3,"Renamed");
+            s.Replace(key,changed,true);Check(!s.Contains(key)&&s.Contains(changed),"rename migrates tracking");
+            s.Set(changed,false);var other=new TrackingStore(dir,m=>throw new Exception(m));other.Switch("world-a\nplayer-a");Check(!other.Contains(changed)&&!other.Contains(key),"untrack persisted");
             s.Switch(null);Check(!s.Ready,"disconnect");
         }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
         Console.WriteLine("Navigation tests passed.");
