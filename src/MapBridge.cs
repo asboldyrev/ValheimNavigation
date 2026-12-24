@@ -44,7 +44,13 @@ namespace ValheimNavigation
         internal static bool TryPoint(Vector3 screen,out Vector3 world)
         {
             world=default;
-            if(ScreenPoint==null||!TryRect(out var r)||!r.Contains(screen))return false;
+            if(!TryRect(out var r)||!r.Contains(screen))return false;
+            return Project(screen,out world);
+        }
+        internal static bool Project(Vector3 screen,out Vector3 world)
+        {
+            world=default;
+            if(!GamePins.Large||ScreenPoint==null)return false;
             if(!(ScreenPoint.Invoke(Minimap.instance,new object[]{screen}) is Vector3 v))return false;
             if(float.IsNaN(v.x)||float.IsNaN(v.z)||float.IsInfinity(v.x)||float.IsInfinity(v.z))return false;
             world=v;return true;

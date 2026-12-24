@@ -20,6 +20,9 @@ namespace ValheimNavigation
         }
         private readonly Dictionary<GameObject,State> hidden=new Dictionary<GameObject,State>();
         private Minimap map;
+        private bool prepared;
+        internal Toggle Public { get; private set; }
+        internal Toggle Shared { get; private set; }
         private static object Read(Minimap m,string name)=>AccessTools.Field(typeof(Minimap),name)?.GetValue(m);
         private static GameObject Go(object value)=>value is GameObject go?go:value is Component c?c.gameObject:null;
         private static Transform Root(Minimap m)=>Go(Read(m,"m_largeRoot"))?.transform;
@@ -28,12 +31,21 @@ namespace ValheimNavigation
             var root=Root(m);
             return root==null?null:root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name);
         }
-        internal static Toggle PublicToggle(Minimap m)=>Read(m,"m_publicPosition") as Toggle??Named(m,"PublicPanel")?.GetComponentInChildren<Toggle>(true);
-        internal static Toggle SharedToggle(Minimap m)=>Read(m,"m_sharedMapToggle") as Toggle??Named(m,"SharedPanel")?.GetComponentInChildren<Toggle>(true);
+        private static Toggle PublicToggle(Minimap m)=>Read(m,"m_publicPosition") as Toggle??Named(m,"PublicPanel")?.GetComponentInChildren<Toggle>(true);
+        private static Toggle SharedToggle(Minimap m)=>Read(m,"m_sharedMapToggle") as Toggle??Named(m,"SharedPanel")?.GetComponentInChildren<Toggle>(true);
         internal bool Apply(Minimap m)
         {
             if(map!=m){Restore();map=m;}
-            if(m==null||Root(m)==null||PublicToggle(m)==null)return false;
+            if(prepared)
+            {
+                if(Public==null||Shared==null||hidden.Values.Any(s=>s.Group==null)){Restore();return false;}
+                foreach(var state in hidden.Values)
+                {state.Group.alpha=0;state.Group.blocksRaycasts=false;state.Group.interactable=false;}
+                return true;
+            }
+            if(m==null||Root(m)==null)return false;
+            Public=PublicToggle(m);Shared=SharedToggle(m);
+            if(Public==null||Shared==null)return false;
             var image=Go(Read(m,"m_mapImageLarge"));
             if(image==null)return false;
             var candidates=new List<GameObject>();
@@ -43,7 +55,7 @@ namespace ValheimNavigation
             }
             // Require known replacement targets rather than obscure an
             // unfamiliar map hierarchy and leave the player without controls.
-            if(Named(m,"IconPanel")==null||Named(m,"PublicPanel")==null||Named(m,"SharedPanel")==null||SharedToggle(m)==null)return false;
+            if(Named(m,"IconPanel")==null||Named(m,"PublicPanel")==null||Named(m,"SharedPanel")==null)return false;
             if(Read(m,"m_hints") is IEnumerable hints)foreach(var hint in hints){var go=Go(hint);if(go!=null)candidates.Add(go);}
             var biome=Go(Read(m,"m_biomeNameLarge"));if(biome!=null)candidates.Add(biome);
             foreach(var go in candidates.Distinct())
@@ -57,7 +69,8 @@ namespace ValheimNavigation
                 }
                 if(state.Group!=null){state.Group.alpha=0;state.Group.blocksRaycasts=false;state.Group.interactable=false;}
             }
-            return hidden.Count>0;
+            prepared=hidden.Count>0;
+            return prepared;
         }
         internal void Restore()
         {
@@ -68,7 +81,7 @@ namespace ValheimNavigation
                 // Keep added groups neutral to avoid deferred-destroy races on
                 // immediate re-open. They are destroyed with the game UI.
             }
-            hidden.Clear();map=null;
+            hidden.Clear();map=null;prepared=false;Public=null;Shared=null;
         }
         public void Dispose()=>Restore();
     }
