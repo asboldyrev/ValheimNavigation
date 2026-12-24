@@ -31,7 +31,7 @@ namespace ValheimNavigation
         private RectTransform layersPanel;
         private Button layersButton,layersMaster;
         private TextMeshProUGUI layersStatus;
-        private bool layersOpen,layerWarned;
+        private bool layersOpen,observedLayerWarned;
         private string layersKey="";
         private static float LayersHeight=>UiLayout.StackHeight(new float[]{30,30,30,30,24});
         private Button goalButton,goalCenter,goalClear;
@@ -270,7 +270,7 @@ namespace ValheimNavigation
             catch(Exception e)
             {
                 layersView.Hide();
-                if(!layerWarned){layerWarned=true;warn("Observed map layers: "+e);}
+                if(!observedLayerWarned){observedLayerWarned=true;warn("Observed map layers: "+e);}
             }
         }
         internal void CancelGoalPick()
