@@ -57,3 +57,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Fix shared failure latch that could disable both map scale sliders until restart.
 - Guard destroyed Unity text references; isolate scaling and restoration failures per pin and channel, with bounded diagnostic logging.
 - Retry failed targets after changing the respective scale or reopening the map. Retain settings and unrelated map behavior.
+
+## 0.3.0 (experimental)
+
+- Search saved and available farm pins by name across categories; paginated results, explicit show-and-center action.
+- Jump to X/Z coordinates from a pasted or typed pair; native map movement only.
+- Add search and coordinate parser tests; preserve previously tested scaling and filter behavior.

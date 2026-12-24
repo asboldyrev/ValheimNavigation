@@ -13,3 +13,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 0.2.0 first pass implements native-map overlay, coordinates, standard category filters, editor and tracking. Remaining map styling, independent map icon/name scale, local pin colors, search and coordinate jump are follow-up iterations; keep native controls until game runtime checks succeed.
 
 0.2.6 implements independent native large-map icon/name scaling. Next: search, coordinate navigation, local pin styling and temporary targets. Full runtime compatibility is subject to testing.
+
+0.3.0 first pass: name search and coordinate centering. Next: local pin colors, distance measurement and temporary/prioritized goals.

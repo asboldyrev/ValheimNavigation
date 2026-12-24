@@ -1,4 +1,4 @@
-# ValheimNavigation 0.2.7 — experimental
+# ValheimNavigation 0.3.0 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -53,3 +53,7 @@ Two shared Core sliders in the map's bottom-right panel adjust native pin icon a
 ## 0.2.7 — scale control recovery
 
 Remove the shared session-wide scaling failure latch. Unity-destroyed label components are explicitly checked using Unity null semantics before accessing their transforms. Each icon/name channel handles failures per pin, restores stale targets independently, and retries on a changed scale or the next map opening. Slider interactability now depends only on the underlying API, not on a single pin's failure. Full exceptions for the first three failures per channel are logged to BepInEx. Existing scale settings are retained. The reported freeze at 50% icons / 95% names is consistent with the old shared latch; the actual triggering exception has not been captured. Runtime verification is required; mathematical and fault-isolation tests are not Unity tests.
+
+## 0.3.0 — search and coordinate navigation
+
+The bottom-left Map pins panel now includes Search and X/Z buttons, even while collapsed (requires the map pin panel setting enabled). Search matches all available saved/farm names across categories, case-insensitive, all entered words; results are paginated. Clicking a result explicitly reveals its managed category and centers the native map. Typing/cancelling does not alter filters. The search field remains mounted while results update. X/Z accepts clipboard pairs, whitespace pairs, labeled pairs and decimal-comma values separated by a semicolon. Invalid or excessively large values are rejected. Go only centers the map, never teleports, creates pins, or reveals fog. Requires the existing native map center adapter. Both dialogs use Core input controls, and close with the map. Actual in-game centering, input and layout need runtime validation. Pin scaling and other mods are unchanged.

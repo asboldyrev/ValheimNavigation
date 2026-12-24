@@ -64,7 +64,13 @@ namespace ValheimNavigation
         private Vector3? copiedPoint;
         private UiComponents.SwitchControl publicSwitch,sharedSwitch;
         private readonly List<RectTransform> filterButtons=new List<RectTransform>();
-        private TMP_InputField nameInput;
+        private TMP_InputField nameInput,toolInput;
+        private RectTransform toolDialog,toolResults;
+        private TextMeshProUGUI toolStatus;
+        private int toolMode,searchPage;
+        private string toolDraft="",searchRevision="";
+        private bool searchDirty;
+        private const int SearchPageSize=6;
         private readonly List<RectTransform> blockers=new List<RectTransform>();
         private List<Minimap.PinData> available=new List<Minimap.PinData>();
         private bool expanded,editing,newPin,tracked,done,dirty=true,broken;
@@ -87,13 +93,13 @@ namespace ValheimNavigation
         private Ui U=>ModCore.UI;
         internal WorldMapView(NavigationPlugin config,TrackingStore store,Action<string> warn)
         {this.config=config;this.store=store;this.warn=warn;pinScale=new MapPinScale(warn);hooks=new MapHooks(this,warn);}
-        internal bool TextFocused=>editing&&nameInput!=null&&nameInput.isFocused&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy;
+        internal bool TextFocused=>Active&&((editing&&nameInput!=null&&nameInput.isFocused)||(toolMode!=0&&toolInput!=null&&toolInput.isFocused));
         internal void Invalidate(){dirty=true;}
         private bool Active=>!broken&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy&&GamePins.Large&&config.EnhancedMap.Value&&!ModCore.SettingsOpen;
         internal bool BlockPointer()
         {
             if(!Active)return false;
-            if(editing)return true;
+            if(editing||toolMode!=0)return true;
             foreach(var r in blockers)if(r!=null&&r.gameObject.activeInHierarchy&&RectTransformUtility.RectangleContainsScreenPoint(r,Input.mousePosition))return true;
             return false;
         }
@@ -101,7 +107,7 @@ namespace ValheimNavigation
         {
             try
             {
-                if(!Active||editing||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
+                if(!Active||editing||toolMode!=0||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
                 if(!MapBridge.TryCursor(out var point))return false;
                 // Do not change the vanilla click / check behavior of existing pins.
                 if(GamePins.UnderCursor(GamePins.ReadAll())!=null)return false;
@@ -149,7 +155,7 @@ namespace ValheimNavigation
         private void BuildFrame()
         {
             Ui.Clear(canvas.Root);blockers.Clear();filterButtons.Clear();
-            coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=null;nameInput=null;selectorKey="";
+            coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
             float top=area.yMax-Inset;
@@ -182,7 +188,7 @@ namespace ValheimNavigation
             scaleText=U.Text(scaleBar,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.MidlineRight,false);
             Ui.Stretch(scaleText.rectTransform,108,0,7,0);scaleText.overflowMode=TextOverflowModes.Overflow;
             filterKey=listKey="";dirty=true;
-            if(editing)BuildEditor();
+            if(editing)BuildEditor();else if(toolMode!=0)BuildTool();
         }
         private Slider BuildPinScaleSlider(Transform parent,string label,BepInEx.Configuration.ConfigEntry<int> setting,out TextMeshProUGUI value)
         {
@@ -284,7 +290,10 @@ namespace ValheimNavigation
             var items=filtered.Skip(page*rowsPerPage).Take(rowsPerPage).ToArray();
             float h=StackHeight(expanded?3+Math.Max(1,items.Length):1,30);
             list=Panel("Map targets",area.x+Inset,area.y+Inset+hintsHeight+PanelGap+4,w,h);
-            Button(list,(expanded?"− ":"+ ")+L("Map pins","Метки карты","Kartenmarkierungen")+" · "+available.Count,()=>{expanded=!expanded;dirty=true;});
+            var header=U.Row(list,"Pin tools",4);Ui.Size(header,h:30,flexH:0);
+            Button(header,(expanded?"− ":"+ ")+L("Map pins","Метки карты","Kartenmarkierungen")+" · "+available.Count,()=>{expanded=!expanded;dirty=true;});
+            var search=Button(header,L("Search","Поиск","Suche"),()=>OpenTool(1));Ui.Size((RectTransform)search.transform,w:76,flexW:0);search.interactable=MapBridge.CanCenter;
+            var coords=Button(header,"X/Z",()=>OpenTool(2));Ui.Size((RectTransform)coords.transform,w:44,flexW:0);coords.interactable=MapBridge.CanCenter;
             if(!expanded)return;
             var catLabel=category==-1?L("All","Все","Alle"):category==-2?L("Farms","Фермы","Farmen"):Cat((Minimap.PinType)category);
             Button(list,L("Category: ","Категория: ","Kategorie: ")+catLabel,()=>{category=cats[(cats.IndexOf(category)+1)%cats.Count];page=0;dirty=true;});
@@ -302,9 +311,96 @@ namespace ValheimNavigation
             var number=U.Text(navigation,(page+1)+" / "+pages,TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);Ui.Size(number.rectTransform,w:60,h:30);
             var next=Button(navigation,"›",()=>{page=Math.Min(pages-1,page+1);dirty=true;});next.interactable=page+1<pages;
         }
+        private void OpenTool(int mode)
+        {
+            if(!Active||editing||toolMode!=0||!MapBridge.CanCenter)return;
+            toolMode=mode;toolDraft="";searchPage=0;BuildTool();
+            if(toolInput!=null)toolInput.ActivateInputField();
+        }
+        private void CloseTool()
+        {
+            toolMode=0;toolInput=null;toolResults=null;toolStatus=null;
+            Remove(ref toolDialog);Remove(ref scrim);
+        }
+        private void BuildTool()
+        {
+            Remove(ref toolDialog);Remove(ref scrim);
+            scrim=Ui.Node(canvas.Root,"Map tool input blocker");Ui.Stretch(scrim);
+            var overlay=scrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
+            bool search=toolMode==1;
+            float w=Mathf.Min(440,area.width-24);
+            float h=search?UiLayout.StackHeight(new float[]{28,36,24,UiLayout.StackHeight(SearchPageSize,30,0,PanelGap)+36,30}):
+                UiLayout.StackHeight(new float[]{28,24,36,30,30});
+            toolDialog=Panel("Map tool",area.center.x-w/2,area.center.y-h/2,w,h);
+            Text(toolDialog,search?L("Find a pin","Поиск меток","Markierungen suchen"):L("Go to coordinates","Переход к координатам","Zu Koordinaten"),TextRole.Title,Tone.Accent,28);
+            if(!search)Text(toolDialog,L("X, Z — move map only","X, Z — только перемещение карты","X, Z — nur Karte verschieben"),TextRole.Caption,Tone.Muted,24);
+            toolInput=U.TextInput(toolDialog,toolDraft,v=>{
+                toolDraft=v;
+                if(search){searchPage=0;searchDirty=true;}
+                else if(toolStatus!=null)Ui.Set(toolStatus,"");
+            },search?L("Enter pin name…","Введите название метки…","Markierungsname eingeben…"):"-1234, 5678");
+            if(search)
+            {
+                toolStatus=Text(toolDialog,"",TextRole.Caption,Tone.Muted,24);
+                toolResults=U.Stack(toolDialog,"Search results",0,PanelGap);
+                Ui.Size(toolResults,h:UiLayout.StackHeight(SearchPageSize,30,0,PanelGap)+36,flexW:1,flexH:0);
+                searchDirty=true;searchRevision="";
+                Button(toolDialog,L("Close","Закрыть","Schließen"),CloseTool);
+            }
+            else
+            {
+                toolStatus=Text(toolDialog,"",TextRole.Caption,Tone.Warning,30);
+                var actions=U.Row(toolDialog,"Actions",PanelGap);Ui.Size(actions,h:30,flexH:0);
+                Button(actions,L("Go","Перейти","Los"),JumpCoordinates);
+                Button(actions,L("Cancel","Отмена","Abbrechen"),CloseTool);
+                toolInput.onSubmit.AddListener(_=>JumpCoordinates());
+            }
+        }
+        private void JumpCoordinates()
+        {
+            if(!Active||toolMode!=2)return;
+            if(!MapSearchMath.TryCoordinates(toolDraft,out float x,out float z))
+            {Ui.Set(toolStatus,L("Enter X and Z, e.g. -1234, 5678","Введите X и Z, например -1234, 5678","X und Z eingeben, z. B. -1234, 5678"));return;}
+            try{MapBridge.Center(new Vector3(x,0,z));CloseTool();}
+            catch(Exception e){warn("Coordinate navigation: "+e);Ui.Set(toolStatus,L("Cannot center map","Не удалось переместить карту","Karte kann nicht zentriert werden"));}
+        }
+        private void ShowResult(Minimap.PinData pin)
+        {
+            if(!Active||toolMode!=1||pin==null)return;
+            try
+            {
+                // A result click explicitly shows its category. Typing and
+                // cancellation never alter category visibility.
+                if(!CategoryVisible(pin.m_type))ToggleCategory(pin.m_type);
+                MapBridge.Center(pin.m_pos);CloseTool();
+            }
+            catch(Exception e){warn("Pin search navigation: "+e);}
+        }
+        private void RefreshSearch(string revision)
+        {
+            if(toolMode!=1||toolResults==null||(!searchDirty&&searchRevision==revision))return;
+            searchDirty=false;searchRevision=revision;
+            var matches=available.Where(p=>p!=null&&MapSearchMath.Matches(GamePins.Name(p),toolDraft))
+                .OrderBy(p=>GamePins.Name(p),StringComparer.CurrentCultureIgnoreCase).ThenBy(GamePins.Key,StringComparer.Ordinal).ToList();
+            int pages=Math.Max(1,(matches.Count+SearchPageSize-1)/SearchPageSize);
+            searchPage=Mathf.Clamp(searchPage,0,pages-1);
+            Ui.Set(toolStatus,L("Results: ","Найдено: ","Ergebnisse: ")+matches.Count+" · "+L("click to show","нажми, чтобы показать","zum Anzeigen klicken"));
+            Ui.Clear(toolResults);
+            foreach(var pin in matches.Skip(searchPage*SearchPageSize).Take(SearchPageSize))
+            {
+                var label=GamePins.Name(pin)+" · "+(pin.m_save?Cat(pin.m_type):L("Farm","Ферма","Farm"));
+                var b=Button(toolResults,label,()=>ShowResult(pin));
+                var t=b.GetComponentInChildren<TextMeshProUGUI>();t.enableAutoSizing=true;t.fontSizeMin=10;t.fontSizeMax=U.M.Body;t.overflowMode=TextOverflowModes.Ellipsis;
+            }
+            if(matches.Count==0)Text(toolResults,L("No matching pins","Ничего не найдено","Keine passenden Markierungen"),TextRole.Caption,Tone.Muted,30);
+            var nav=U.Row(toolResults,"Search pages",4);Ui.Size(nav,h:30,flexH:0);
+            var prev=Button(nav,"‹",()=>{searchPage--;searchDirty=true;});prev.interactable=searchPage>0;
+            var n=U.Text(nav,(searchPage+1)+" / "+pages,TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);Ui.Size(n.rectTransform,w:60,h:30);
+            var next=Button(nav,"›",()=>{searchPage++;searchDirty=true;});next.interactable=searchPage+1<pages;
+        }
         private void OpenEditor(Minimap.PinData pin,Vector3 point)
         {
-            if(editing)return;
+            if(editing||toolMode!=0)return;
             target=pin;newPin=pin==null;editing=true;position=point;
             type=pin==null?MapBridge.SelectedType:pin.m_type;
             draft=pin?.m_name??"";originalKey=pin==null?"":GamePins.Key(pin);
@@ -414,8 +510,10 @@ namespace ValheimNavigation
                 string lk=config.MapPicker.Value+"|"+store.Ready+"|"+expanded+"|"+page+"|"+category+"|"+
                     string.Join(";",available.Select(p=>GamePins.Key(p)+":"+store.Contains(GamePins.Key(p))));
                 if(dirty||listKey!=lk){BuildList();listKey=lk;dirty=false;}
+                RefreshSearch(lk+"|"+ModCore.Revision);
                 if(scrim!=null)scrim.SetAsLastSibling();
-            if(editor!=null)editor.SetAsLastSibling();
+                if(editor!=null)editor.SetAsLastSibling();
+                if(toolDialog!=null)toolDialog.SetAsLastSibling();
                 return true;
             }
             catch(Exception e){warn("Enhanced map disabled for this session: "+e);broken=true;Hide();return false;}
@@ -423,6 +521,7 @@ namespace ValheimNavigation
         internal void Hide()
         {
             if(editing)CloseEditor();
+            if(toolMode!=0)CloseTool();
             lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }

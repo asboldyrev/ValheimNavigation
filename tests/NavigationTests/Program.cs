@@ -78,6 +78,13 @@ static class Program
         Check(PinScaleMath.Factor(50)==.5f&&PinScaleMath.Factor(95)==.95f,"reported scale combination");
         Check(scale.Apply(40,.5f,multiply)==20&&labelScale.Apply(1,.95f,multiply)==.95f,"independent scale sequence");
         Check(scale.Apply(20,1f,multiply)==40,"return to native icon size");
+        Check(MapSearchMath.Matches("Медная жила 12","ЖИЛА медная"),"case-insensitive token search");
+        Check(!MapSearchMath.Matches("Портал","медь")&&MapSearchMath.Matches("Портал"," "),"empty or nonmatching search");
+        Check(MapSearchMath.TryCoordinates("-1234, 5678",out float x,out float z)&&x==-1234&&z==5678,"clipboard pair");
+        Check(MapSearchMath.TryCoordinates("X -123 Z 456",out x,out z)&&x==-123&&z==456,"labeled pair");
+        Check(MapSearchMath.TryCoordinates("-12,5; 34,25",out x,out z)&&x==-12.5f&&z==34.25f,"decimal comma semicolon");
+        Check(MapSearchMath.TryCoordinates("−12.5 34.25",out x,out z)&&x==-12.5f&&z==34.25f,"unicode minus");
+        Check(!MapSearchMath.TryCoordinates("1, 2, 3",out x,out z)&&!MapSearchMath.TryCoordinates("NaN, 0",out x,out z)&&!MapSearchMath.TryCoordinates("999999, 0",out x,out z),"invalid coordinate input");
         Console.WriteLine("Navigation tests passed.");
     }
 }
