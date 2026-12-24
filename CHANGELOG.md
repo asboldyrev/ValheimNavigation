@@ -33,3 +33,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Promote native large-map subtree above farm statistics, keeping map tools above it; release sorting and input on close or fallback.
 - Migrate map chrome and editor to shared Core 0.2.1 components. Keep compass/HUD geometry unchanged.
 - Require ValheimModCore 0.2.1. No FarmChunk or server changes.
+
+## 0.2.4 (experimental)
+
+- Preserve explicit category visibility across map close/reopen and native selection changes within a session, including all categories hidden.
+- Suppress world aiming HUD and object hover text while enhanced map is open; restore original alpha on close/fallback.
+- Keep existing hotkeys, compass, chunk HUD, farm panel and server behavior unchanged.

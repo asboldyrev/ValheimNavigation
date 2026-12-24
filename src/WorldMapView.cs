@@ -24,6 +24,38 @@ namespace ValheimNavigation
         private readonly VanillaMapChrome chrome=new VanillaMapChrome();
         private readonly MapLayer mapLayer=new MapLayer();
         private bool layerWarned;
+        private readonly MapFilterState categoryState=new MapFilterState();
+        private Minimap filterMap;
+        private string filterScope;
+        private readonly MapWorldHud worldHud=new MapWorldHud();
+        private bool hudWarned;
+        internal void ReapplyFilters()
+        {
+            if(Active&&filterMap==Minimap.instance)MapBridge.ApplyFilters(categoryState);
+        }
+        internal void SuppressHud(Hud hud)
+        {
+            if(!Active)return;
+            try{worldHud.Apply(hud);}
+            catch(Exception e){if(!hudWarned){hudWarned=true;warn("World HUD suppression: "+e.Message);}}
+        }
+        internal void ResetFilters(){categoryState.Reset();filterMap=null;filterScope=null;}
+        private void PrepareFilters()
+        {
+            string scope=GamePins.Scope();
+            if(filterMap!=Minimap.instance||filterScope!=scope)
+            {ResetFilters();filterMap=Minimap.instance;filterScope=scope;}
+            categoryState.Capture(MapBridge.NativeFilters,Categories.Select(t=>(int)t));
+            MapBridge.ApplyFilters(categoryState);
+        }
+        private bool CategoryVisible(Minimap.PinType type)=>categoryState.Visible((int)type,MapBridge.Visible(type));
+        private void ToggleCategory(Minimap.PinType type)
+        {
+            if(!Active||!MapBridge.CanFilter||!categoryState.Toggle((int)type))return;
+            // Keep the native filter event (including its button tint) when
+            // available; the explicit selection wins over any auto-enable.
+            MapBridge.Toggle(type);MapBridge.ApplyFilters(categoryState);dirty=true;
+        }
         private string selectorKey="";
         private float copiedUntil;
         private Vector3? copiedPoint;
@@ -201,8 +233,8 @@ namespace ValheimNavigation
             foreach(var cat in Categories)
             {
                 string label=Cat(cat)+" "+all.Count(p=>p.m_type==cat);
-                bool on=MapBridge.Visible(cat);
-                var b=U.Chip(filters,label,on,()=>{MapBridge.Toggle(cat);dirty=true;});
+                bool on=CategoryVisible(cat);
+                var b=U.Chip(filters,label,on,()=>ToggleCategory(cat));
                 float w=((RectTransform)b.transform).GetComponent<LayoutElement>().preferredWidth;
                 if(x+w>right&&x>left){x=left;y-=35;}
                 var r=(RectTransform)b.transform;Ui.Place(r,Vector2.zero,Vector2.zero,x,y,w,31);
@@ -317,6 +349,7 @@ namespace ValheimNavigation
                 // Keep lower Core windows visible but prevent them from
                 // receiving clicks while the map is the active surface.
                 canvas.SetModal(true);available=pins;
+                PrepareFilters();SuppressHud(Hud.instance);
                 string frame=ModCore.Revision+"|"+area+"|"+config.MapScale.Value;
                 if(frameKey!=frame||coordinates==null){BuildFrame();frameKey=frame;}
                 if(!BlockPointer()&&MapBridge.TryCursor(out var point))
@@ -334,7 +367,7 @@ namespace ValheimNavigation
                 if(selector==null||selectorKey!=sk){BuildSelector();selectorKey=sk;}
                 UpdateScale();
                 var all=GamePins.ReadAll();
-                string fk=string.Join("|",Categories.Select(t=>all.Count(p=>p.m_type==t)+":"+MapBridge.Visible(t)));
+                string fk=string.Join("|",Categories.Select(t=>all.Count(p=>p.m_type==t)+":"+CategoryVisible(t)));
                 if(filters==null||filterKey!=fk){BuildFilters(all);filterKey=fk;}
                 string lk=config.MapPicker.Value+"|"+store.Ready+"|"+expanded+"|"+page+"|"+category+"|"+
                     string.Join(";",available.Select(p=>GamePins.Key(p)+":"+store.Contains(GamePins.Key(p))));
@@ -348,8 +381,9 @@ namespace ValheimNavigation
         internal void Hide()
         {
             if(editing)CloseEditor();
-            lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);mapLayer.Restore();chrome.Restore();
+            lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);worldHud.Restore();mapLayer.Restore();chrome.Restore();
+            if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }
-        public void Dispose(){Hide();mapLayer.Dispose();chrome.Dispose();hooks.Dispose();canvas?.Dispose();}
+        public void Dispose(){Hide();ResetFilters();worldHud.Dispose();mapLayer.Dispose();chrome.Dispose();hooks.Dispose();canvas?.Dispose();}
     }
 }

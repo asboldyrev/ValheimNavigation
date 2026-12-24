@@ -1,4 +1,4 @@
-# ValheimNavigation 0.2.3 — experimental
+# ValheimNavigation 0.2.4 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -37,3 +37,7 @@ Opaque map panels (independent of global HUD opacity), grouped four-row map info
 ## 0.2.3 — map layering and shared components
 
 The enhanced large map promotes the native large-map subtree (texture and pins) above Core windows, with Navigation controls one order higher and the Core settings menu still above both. No transforms, fog, map projection or global HUD sorting are changed. While the enhanced map is open, lower Core canvases cannot receive pointer input. On close, disable, settings opening or failure, original native sorting is restored and Core input is released. Requires a native ScreenSpaceOverlay map hierarchy; unsupported layouts fall back to vanilla. Map components now use Core 0.2.1 PanelStack, FlatRow, FitLabel, StyledButton, IconButton, CopyButton, Chip, Switch, FittedLabel, Frame and TextInput. Compass rendering and FarmChunkClient are unchanged. Verify Unity rendering, native map pin/input behavior, settings and repeated open/close in-game. No new map functionality or server changes.
+
+## 0.2.4 — category selection and world reticle
+
+The enhanced map remembers explicit category toggles within the current world/character session, including all-hidden state. Native auto-enabling a type does not change the selection; reconcile managed flags before native pin drawing when the hook exists, and during map rendering. Unknown/third-party categories are untouched. Disabling the enhanced map or leaving the session resets this local selection; no saved-map format changes. Suppress native crosshair, bow reticle, hover text and piece-health HUD via scoped CanvasGroup alpha while the enhanced map is visible, restoring original alpha on close/fallback. F5–F7 and other registered hotkeys remain functional. The mouse pointer and other HUD panels are not changed. CI tests category state; Unity visuals and native filter rendering require in-game checks.

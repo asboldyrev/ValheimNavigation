@@ -26,7 +26,14 @@ namespace ValheimNavigation
         internal static Minimap.PinType SelectedType=>Selected?.GetValue(Minimap.instance) is Minimap.PinType type?type:Minimap.PinType.Icon3;
         internal static bool CanCenter=>Offset!=null&&Offset.FieldType==typeof(Vector3);
         internal static bool CanZoom=>Zoom!=null&&Zoom.FieldType==typeof(float);
-        internal static bool CanFilter=>Filters!=null&&Filters.FieldType==typeof(bool[])&&Filter!=null;
+        internal static bool CanFilter=>Filters!=null&&Filters.FieldType==typeof(bool[]);
+        internal static bool[] NativeFilters=>Minimap.instance==null?null:Filters?.GetValue(Minimap.instance) as bool[];
+        internal static void ApplyFilters(MapFilterState state)
+        {
+            if(!GamePins.Large||!CanFilter)return;
+            if(state.Apply(NativeFilters)&&Dirty!=null&&Dirty.FieldType==typeof(bool))
+                Dirty.SetValue(Minimap.instance,true);
+        }
         internal static bool CanEdit=>SpriteFor!=null;
         internal static bool TryRect(out Rect rect)
         {

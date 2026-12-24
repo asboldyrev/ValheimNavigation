@@ -21,7 +21,28 @@ namespace ValheimNavigation
                 }
                 catch(Exception e){warn("Optional map hook "+name+": "+e.Message);}
             }
+            // Reapply before pin drawing where the current game exposes this
+            // hook. LateUpdate also reconciles the native filter array.
+            try
+            {
+                var update=AccessTools.Method(typeof(Minimap),"UpdatePins");
+                if(update!=null)harmony.Patch(update,prefix:new HarmonyMethod(typeof(MapHooks),nameof(PinsPrefix)));
+            }
+            catch(Exception e){warn("Optional pin filter hook: "+e.Message);}
+            try
+            {
+                var update=AccessTools.Method(typeof(Hud),"UpdateCrosshair");
+                if(update!=null)
+                {
+                    var postfix=new HarmonyMethod(typeof(MapHooks),nameof(CrosshairPostfix)){priority=Priority.Last};
+                    harmony.Patch(update,postfix:postfix);
+                }
+                else warn("Optional crosshair hook missing; using LateUpdate suppression.");
+            }
+            catch(Exception e){warn("Optional crosshair hook: "+e.Message);}
         }
+        private static void PinsPrefix()=>View?.ReapplyFilters();
+        private static void CrosshairPostfix(Hud __instance)=>View?.SuppressHud(__instance);
         private static bool ClickPrefix()=>View==null||!View.BlockPointer();
         private static bool DoublePrefix()
         {

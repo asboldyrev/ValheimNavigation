@@ -32,6 +32,20 @@ static class Program
             s.Set(changed,false);var other=new TrackingStore(dir,m=>throw new Exception(m));other.Switch("world-a\nplayer-a");Check(!other.Contains(changed)&&!other.Contains(key),"untrack persisted");
             s.Switch(null);Check(!s.Ready,"disconnect");
         }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+        var filters=new MapFilterState();
+        var native=new[]{true,true,true,true,true,true,true,true};
+        filters.Capture(native,new[]{0,1,2,3,4,5,6});
+        foreach(int i in new[]{0,2,3,4,5,6})Check(filters.Toggle(i),"explicit category toggle");
+        Check(filters.Apply(native)&&native[1]&&!native[3],"houses only");
+        native[3]=true;
+        filters.Capture(native,new[]{0,1,2,3,4,5,6});
+        Check(filters.Apply(native)&&!native[3],"reopening does not enable dots");
+        native[7]=false;
+        Check(!filters.Apply(native)&&!native[7],"unmanaged category untouched");
+        filters.Toggle(1);filters.Apply(native);
+        Check(!native[1]&&!native[3],"all managed categories may be hidden");
+        filters.Reset();native[3]=true;filters.Capture(native,new[]{3});
+        Check(filters.Visible(3,false),"new session adopts native state");
         Console.WriteLine("Navigation tests passed.");
     }
 }
