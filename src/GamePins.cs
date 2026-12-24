@@ -16,7 +16,7 @@ namespace ValheimNavigation
         private static readonly PropertyInfo Radius=AccessTools.Property(typeof(Minimap),"PinInteractRadius");
         internal static bool Available=>Pins!=null;
         internal static bool Large=>Minimap.instance!=null&&Minimap.instance.m_mode==Minimap.MapMode.Large;
-        internal static List<Minimap.PinData> Read()
+        internal static List<Minimap.PinData> ReadSaved()
         {
             var list=Minimap.instance!=null?Pins?.GetValue(Minimap.instance) as List<Minimap.PinData>:null;
             return list==null?new List<Minimap.PinData>():list.Where(p=>p!=null&&p.m_save).ToList();

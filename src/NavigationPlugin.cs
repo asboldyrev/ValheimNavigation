@@ -7,14 +7,16 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.1.0")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.1.1")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
         internal const string Guid="asboldyrev.valheim.navigation";
         internal enum PinMode { Selected, All, None }
         internal ConfigEntry<bool> Show, Names, Distances, Degrees, Checked, Fade, CameraHeading, MapPicker;
-        internal ConfigEntry<int> Scale, Width, Offset, Fov, Range;
+        internal ConfigEntry<int> Scale, Width, Offset, Fov, Range, MarkerScale;
+        internal ConfigEntry<bool> FarmPins;
+        private FarmPinSource farmSource;
         internal ConfigEntry<PinMode> Mode;
         private ModRegistration registration;
         private TrackingStore store;
@@ -36,6 +38,9 @@ namespace ValheimNavigation
             Fade=Config.Bind("Compass","Fade distant pins",true);
             CameraHeading=Config.Bind("Compass","Camera heading",true);
             MapPicker=Config.Bind("Map","Show tracking panel",true);
+            FarmPins=Config.Bind("Map","Include FarmChunk pins",true,"Include last observed temporary farm pins from optional FarmChunkClient.");
+            MarkerScale=Int("Marker scale",100,75,150);
+            farmSource=new FarmPinSource(m=>Logger.LogWarning(m));
             Scale=Int("Relative scale",100,60,150);Width=Int("Width",620,360,900);
             Offset=Int("Top offset",16,0,350);Fov=Int("Angular span",120,60,180);Range=Int("Range metres",2000,100,10000);
             Mode=Config.Bind("Compass","Pin mode",PinMode.Selected);
@@ -53,7 +58,9 @@ namespace ValheimNavigation
             s.AddSlider(Offset,()=>L("Top offset","Отступ сверху","Oberer Abstand"),0,350,v=>v+" px");
             s.AddSlider(Fov,()=>L("Angular span","Угловой охват","Winkelbereich"),60,180,v=>v+"°");
             s=registration.AddSection(()=>L("Map pins","Метки карты","Kartenmarkierungen"));
-            s.AddChoice(Mode,()=>L("Pin mode","Режим меток","Markierungsmodus"),new[]{PinMode.Selected,PinMode.All,PinMode.None},v=>v==PinMode.Selected?L("Selected","Выбранные","Ausgewählte"):v==PinMode.All?L("All saved pins","Все сохранённые","Alle gespeicherten"):L("None","Без меток","Keine"));
+            s.AddChoice(Mode,()=>L("Pin mode","Режим меток","Markierungsmodus"),new[]{PinMode.Selected,PinMode.All,PinMode.None},v=>v==PinMode.Selected?L("Selected","Выбранные","Ausgewählte"):v==PinMode.All?L("All available pins","Все доступные","Alle verfügbaren"):L("None","Без меток","Keine"));
+            s.AddToggle(FarmPins,()=>L("Include FarmChunk pins","Показывать метки ферм","Farmmarkierungen einbeziehen"));
+            s.AddSlider(MarkerScale,()=>L("Marker and label scale","Размер меток и подписей","Größe der Markierungen und Beschriftungen"),75,150,v=>v+"%");
             s.AddToggle(Names,()=>L("Show names","Показывать названия","Namen anzeigen"));
             s.AddToggle(Distances,()=>L("Show distances","Показывать расстояния","Entfernungen anzeigen"));
             s.AddToggle(Checked,()=>L("Show crossed-out pins","Показывать зачёркнутые метки","Abgehakte Markierungen"));
@@ -63,17 +70,24 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
-            Logger.LogInfo("ValheimNavigation 0.1.0 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.1.1 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
             if(!GamePins.Large||!store.Ready)return;
             try
             {
-                var pin=GamePins.UnderCursor(GamePins.Read());
+                var pin=GamePins.UnderCursor(ReadPins());
                 if(pin!=null){store.Toggle(GamePins.Key(pin));picker.Invalidate();}
             }
             catch(Exception e){Logger.LogWarning("Cursor tracking unavailable: "+e.Message);}
+        }
+        private List<Minimap.PinData> ReadPins()
+        {
+            var result=GamePins.ReadSaved();
+            farmSource.Refresh(FarmPins.Value);
+            result.AddRange(farmSource.Pins);
+            return result;
         }
         private void LateUpdate()
         {
@@ -83,13 +97,14 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();store.Switch(null);pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();store.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    store.Switch(GamePins.Scope());pins=GamePins.Read();
+                    store.Switch(GamePins.Scope());pins=ReadPins();
                 }
+                if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 bool map=GamePins.Large;
                 if(map&&MapPicker.Value&&!ModCore.SettingsOpen)picker.Render(pins,player.transform.position);else picker.Hide();
                 if(!Show.Value||map){compass.Hide();return;}

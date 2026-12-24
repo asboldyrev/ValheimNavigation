@@ -16,6 +16,9 @@ namespace ValheimNavigation
                 Math.Round(z,1,MidpointRounding.AwayFromZero).ToString("F1",c)+"|"+type.ToString(c)+"|"+
                 Convert.ToBase64String(Encoding.UTF8.GetBytes(name??""));
         }
+        internal static string FormatDistance(double metres,string m,string km)=>metres>=1000?
+            (metres/1000).ToString("0.0",CultureInfo.CurrentCulture)+" "+km:
+            Math.Round(metres).ToString("0",CultureInfo.CurrentCulture)+" "+m;
         internal static bool Fits(double delta,double fieldOfView)=>Math.Abs(delta)<=fieldOfView/2;
     }
 }

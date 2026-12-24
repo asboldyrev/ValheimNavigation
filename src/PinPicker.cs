@@ -44,13 +44,13 @@ namespace ValheimNavigation
                 {
                     if(!store.Ready||rows.Length==0)
                     {
-                        var t=u.Text(window,!store.Ready?NavigationPlugin.L("Tracking storage unavailable","Хранилище целей недоступно","Zielspeicher nicht verfügbar"):NavigationPlugin.L("No saved pins","Нет сохранённых меток","Keine gespeicherten Markierungen"),TextRole.Caption,Tone.Muted);
+                        var t=u.Text(window,!store.Ready?NavigationPlugin.L("Tracking storage unavailable","Хранилище целей недоступно","Zielspeicher nicht verfügbar"):NavigationPlugin.L("No available pins","Нет доступных меток","Keine verfügbaren Markierungen"),TextRole.Caption,Tone.Muted);
                         Ui.Size(t.rectTransform,h:32);
                     }
                     else foreach(var p in rows)
                     {
                         string key=GamePins.Key(p);bool tracked=store.Contains(key);
-                        var b=u.Button(window,(tracked?"✓  ":"○  ")+GamePins.Name(p),()=>{store.Toggle(key);dirty=true;},tracked);
+                        var b=u.Button(window,(tracked?"✓  ":"○  ")+GamePins.Name(p)+(p.m_save?"":" · "+NavigationPlugin.L("Farm","Ферма","Farm")),()=>{store.Toggle(key);dirty=true;},tracked);
                         Ui.Size((RectTransform)b.transform,h:32,flexH:0);
                     }
                     var controls=u.Row(window,"Pages",4);

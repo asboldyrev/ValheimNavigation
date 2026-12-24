@@ -13,6 +13,9 @@ static class Program
         Check(NavigationMath.Bearing(0,-1)==180,"south");
         Check(NavigationMath.Bearing(-1,0)==270,"west");
         Check(NavigationMath.Distance(3,4)==5,"distance");
+        Check(NavigationMath.FormatDistance(0,"m","km")=="0 m","zero distance");
+        Check(NavigationMath.FormatDistance(126,"м","км")=="126 м","distance metres");
+        Check(NavigationMath.FormatDistance(1200,"m","km")==(1.2).ToString("0.0")+" km","distance kilometres");
         Check(NavigationMath.Fits(60,120)&&!NavigationMath.Fits(61,120),"view span");
         var key=NavigationMath.PinKey(1,2,3,"Дом|\n");
         Check(key==NavigationMath.PinKey(1,2,3,"Дом|\n"),"stable key");

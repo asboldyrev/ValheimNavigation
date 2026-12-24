@@ -17,7 +17,7 @@ namespace ValheimNavigation
         private readonly List<Tick> ticks=new List<Tick>();
         private readonly List<Marker> markers=new List<Marker>();
         private string revision;
-        private float width;
+        private float width,markerWidth,iconSize,nameSize,distanceSize,nameHeight,distanceHeight;
         private sealed class Tick {internal RectTransform Root;internal int Angle;}
         private sealed class Marker {internal RectTransform Root;internal Image Icon;internal TextMeshProUGUI Name,Distance;}
         internal CompassView(NavigationPlugin config){this.config=config;}
@@ -47,16 +47,26 @@ namespace ValheimNavigation
             azimuth=u.Text(root,"",TextRole.Caption,Tone.Accent,TextAlignmentOptions.Center,false,true);
             Ui.Place(azimuth.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),0,-44,70,20);
             azimuth.overflowMode=TextOverflowModes.Overflow;
+            float size=config.MarkerScale.Value/100f;
+            markerWidth=124*size;iconSize=28*size;nameSize=17*size;distanceSize=16*size;
+            nameHeight=26*size;distanceHeight=25*size;
             for(int i=0;i<8;i++)
             {
                 var r=Ui.Node(root,"Target "+i);
-                Ui.Place(r,new Vector2(.5f,1),new Vector2(.5f,1),0,-66,104,57);
-                var icon=Ui.Node(r,"Vanilla icon");Ui.Place(icon,new Vector2(.5f,1),new Vector2(.5f,1),0,0,20,20);
+                Ui.Place(r,new Vector2(.5f,1),new Vector2(.5f,1),0,-66,markerWidth,iconSize+nameHeight+distanceHeight+4);
+                var icon=Ui.Node(r,"Vanilla icon");Ui.Place(icon,new Vector2(.5f,1),new Vector2(.5f,1),0,0,iconSize,iconSize);
                 var img=icon.gameObject.AddComponent<Image>();img.raycastTarget=false;img.preserveAspect=true;
                 var n=u.Text(r,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,false,true);
-                Ui.Place(n.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),0,-20,104,19);
-                var d=u.Text(r,"",TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);
-                Ui.Place(d.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),0,-38,104,18);
+                n.fontSize=nameSize;n.margin=Vector4.zero;
+                n.enableAutoSizing=true;n.fontSizeMin=nameSize*.75f;n.fontSizeMax=nameSize;
+                n.overflowMode=TextOverflowModes.Ellipsis;
+                Ui.Place(n.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),0,-iconSize-2,markerWidth,nameHeight);
+                var d=u.Text(r,"",TextRole.Data,Tone.Ink,TextAlignmentOptions.Center,false);
+                d.fontSize=distanceSize;d.margin=Vector4.zero;
+                // The numeric line is never ellipsized or suppressed by TMP's
+                // single-line height check. Give it its own full-height region.
+                d.overflowMode=TextOverflowModes.Overflow;
+                Ui.Place(d.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),0,-iconSize-nameHeight-2,markerWidth,distanceHeight);
                 markers.Add(new Marker{Root=r,Icon=img,Name=n,Distance=d});
             }
             width=w;
@@ -66,9 +76,9 @@ namespace ValheimNavigation
             if(canvas==null)canvas=new UiCanvas("Navigation compass",UiLayers.Hud,false);
             float factor=canvas.Scale(ModCore.InterfaceScale*config.Scale.Value/100f);
             float w=Mathf.Max(180,Mathf.Min(config.Width.Value,Screen.width/factor-24));
-            string rev=ModCore.Revision;
+            string rev=ModCore.Revision+"|"+config.MarkerScale.Value;
             if(root==null||revision!=rev||Math.Abs(width-w)>.1f){Build(w);revision=rev;}
-            Ui.Place(root,new Vector2(.5f,1),new Vector2(.5f,1),0,-config.Offset.Value,w,180);
+            Ui.Place(root,new Vector2(.5f,1),new Vector2(.5f,1),0,-config.Offset.Value,w,70+iconSize+nameHeight+distanceHeight);
             canvas.Visible(true);
             float fov=config.Fov.Value;
             foreach(var t in ticks)
@@ -88,8 +98,9 @@ namespace ValheimNavigation
                 if(used==markers.Count)break;
                 float x=(float)(p.Delta/fov*w);
                 // Keep labels within the strip and prefer the nearer pin when labels overlap.
-                x=Mathf.Clamp(x,-w/2+52,w/2-52);
-                float separation=config.Names.Value||config.Distances.Value?104:25;
+                float half=Mathf.Min(w/2,markerWidth/2);
+                x=Mathf.Clamp(x,-w/2+half,w/2-half);
+                float separation=config.Names.Value||config.Distances.Value?markerWidth:iconSize+5;
                 if(occupied.Any(a=>Math.Abs(a-x)<separation))continue;
                 occupied.Add(x);var m=markers[used++];
                 m.Root.gameObject.SetActive(true);m.Root.anchoredPosition=new Vector2(x,config.Degrees.Value?-66:-46);
@@ -98,7 +109,8 @@ namespace ValheimNavigation
                 var c=Color.white;c.a=alpha;m.Icon.color=c;
                 m.Name.gameObject.SetActive(config.Names.Value);m.Distance.gameObject.SetActive(config.Distances.Value);
                 Ui.Set(m.Name,GamePins.Name(p.Pin));
-                Ui.Set(m.Distance,p.Distance>=1000?(p.Distance/1000).ToString("0.0")+" "+NavigationPlugin.L("km","км","km"):Math.Round(p.Distance)+" "+NavigationPlugin.L("m","м","m"));
+                m.Distance.rectTransform.anchoredPosition=new Vector2(0,-iconSize-2-(config.Names.Value?nameHeight:0));
+                Ui.Set(m.Distance,NavigationMath.FormatDistance(p.Distance,NavigationPlugin.L("m","м","m"),NavigationPlugin.L("km","км","km")));
                 var n=m.Name.color;n.a=alpha;m.Name.color=n;var d=m.Distance.color;d.a=alpha;m.Distance.color=d;
             }
             for(int i=used;i<markers.Count;i++)markers[i].Root.gameObject.SetActive(false);
