@@ -40,11 +40,12 @@ namespace ValheimNavigation
             rect=Rect.MinMaxRect(Mathf.Max(0,a.x),Mathf.Max(0,a.y),Mathf.Min(Screen.width,b.x),Mathf.Min(Screen.height,b.y));
             return rect.width>200&&rect.height>200;
         }
-        internal static bool TryCursor(out Vector3 world)
+        internal static bool TryCursor(out Vector3 world)=>TryPoint(Input.mousePosition,out world);
+        internal static bool TryPoint(Vector3 screen,out Vector3 world)
         {
             world=default;
-            if(ScreenPoint==null||!TryRect(out var r)||!r.Contains(Input.mousePosition))return false;
-            if(!(ScreenPoint.Invoke(Minimap.instance,new object[]{(Vector3)Input.mousePosition}) is Vector3 v))return false;
+            if(ScreenPoint==null||!TryRect(out var r)||!r.Contains(screen))return false;
+            if(!(ScreenPoint.Invoke(Minimap.instance,new object[]{screen}) is Vector3 v))return false;
             if(float.IsNaN(v.x)||float.IsNaN(v.z)||float.IsInfinity(v.x)||float.IsInfinity(v.z))return false;
             world=v;return true;
         }
@@ -72,6 +73,40 @@ namespace ValheimNavigation
             float lo=min==null?.01f:Convert.ToSingle(min.GetValue(Minimap.instance));
             float hi=max==null?1f:Convert.ToSingle(max.GetValue(Minimap.instance));
             if(lo>0&&hi>lo)Zoom.SetValue(Minimap.instance,Mathf.Clamp(current*multiplier,lo,hi));
+        }
+        internal static void SelectType(Minimap.PinType type)
+        {
+            if(!GamePins.Large||!IsStandard(type))return;
+            var method=AccessTools.Method(typeof(Minimap),"SelectIcon",new[]{typeof(Minimap.PinType)});
+            if(method!=null)method.Invoke(Minimap.instance,new object[]{type});else Selected?.SetValue(Minimap.instance,type);
+        }
+        internal static string Biome()
+        {
+            var t=AccessTools.Field(typeof(Minimap),"m_biomeNameLarge")?.GetValue(Minimap.instance) as TMP_Text;
+            return t==null||string.IsNullOrWhiteSpace(t.text)?"—":t.text;
+        }
+        internal static string Clock()
+        {
+            if(EnvMan.instance==null)return "—";
+            try
+            {
+                var env=EnvMan.instance;
+                var day=AccessTools.Method(typeof(EnvMan),"GetDay",Type.EmptyTypes)?.Invoke(env,null);
+                var fraction=AccessTools.Method(typeof(EnvMan),"GetDayFraction",Type.EmptyTypes)?.Invoke(env,null);
+                if(day==null||fraction==null)return "—";
+                float value=Convert.ToSingle(fraction);
+                int mins=Mathf.FloorToInt(Mathf.Repeat(value,1)*1440);
+                return NavigationPlugin.L("Day","День","Tag")+" "+day+" · "+(mins/60).ToString("00")+":"+(mins%60).ToString("00");
+            }catch{return "—";}
+        }
+        internal static string MapKey()
+        {
+            try
+            {
+                var m=AccessTools.Method(typeof(ZInput),"GetBoundKeyString",new[]{typeof(string)});
+                var value=m?.Invoke(null,new object[]{"Map"}) as string;
+                return string.IsNullOrWhiteSpace(value)?"M":value;
+            }catch{return "M";}
         }
         internal static Sprite Icon(Minimap.PinType type)=>SpriteFor?.Invoke(Minimap.instance,new object[]{type}) as Sprite;
         internal static bool OwnEditable(Minimap.PinData pin)=>pin!=null&&pin.m_save&&pin.m_ownerID==0&&IsStandard(pin.m_type);

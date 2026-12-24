@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.2.0")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.2.1")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -41,7 +41,7 @@ namespace ValheimNavigation
             Fade=Config.Bind("Compass","Fade distant pins",true);
             CameraHeading=Config.Bind("Compass","Camera heading",true);
             MapPicker=Config.Bind("Map","Show tracking panel",true);
-            EnhancedMap=Config.Bind("Map","Enhanced interface",true,"Show Core map tools; turn off for the vanilla map and original target picker.");
+            EnhancedMap=Config.Bind("Map","Enhanced interface",true,"Show Core map tools; turn off to restore the complete vanilla map.");
             MapScale=Config.Bind("Map","Relative scale",100,new ConfigDescription("Map controls scale relative to Core",new AcceptableValueRange<int>(65,150)));
             FarmPins=Config.Bind("Map","Include FarmChunk pins",true,"Include last observed temporary farm pins from optional FarmChunkClient.");
             MarkerScale=Int("Marker scale",100,75,150);
@@ -79,7 +79,7 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
-            Logger.LogInfo("ValheimNavigation 0.2.0 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.2.1 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -118,12 +118,12 @@ namespace ValheimNavigation
                 if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)
                 {
                     picker.Hide();
-                    if(!worldMap.Render(pins,player.transform.position)&&MapPicker.Value)picker.Render(pins,player.transform.position);
+                    worldMap.Render(pins,player.transform.position);
                 }
                 else
                 {
                     worldMap.Hide();
-                    if(map&&MapPicker.Value&&!ModCore.SettingsOpen)picker.Render(pins,player.transform.position);else picker.Hide();
+                    picker.Hide();
                 }
                 if(!Show.Value||map){compass.Hide();return;}
                 var forward=player.transform.forward;

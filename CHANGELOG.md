@@ -13,3 +13,10 @@ Native compass, local saved-pin tracking, vanilla-map picker, Core settings and 
 ## 0.2.0 (experimental)
 
 First enhanced large map pass: coordinates inside the map, copy, native type filter counts, zoom/center, categorized target list and standard pin editor. Local tracking survives edits. Optional fallback to vanilla map. No world data reveal or server changes.
+
+## 0.2.1 (experimental)
+
+- Replace vanilla map chrome reversibly; restore it when enhanced UI is inactive.
+- Four compact map information rows and icon copy controls; Ctrl+C at map cursor.
+- Individual compact category buttons with dimmed hidden state.
+- Native pin selector, public position and cartography toggle, scale bar and keyboard/mouse hints.
