@@ -18,7 +18,7 @@ namespace ValheimNavigation
         private readonly Action<string> warn;
         private readonly MapHooks hooks;
         private UiCanvas canvas;
-        private RectTransform coordinates,filters,controls,list,editor;
+        private RectTransform coordinates,filters,controls,list,editor,scrim;
         private TextMeshProUGUI playerText,cursorText;
         private TMP_InputField nameInput;
         private readonly List<RectTransform> blockers=new List<RectTransform>();
@@ -50,11 +50,19 @@ namespace ValheimNavigation
         }
         internal bool BeginAtCursor()
         {
-            if(!Active||editing||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
-            if(!MapBridge.TryCursor(out var point))return false;
-            // Do not change the vanilla click / check behavior of existing pins.
-            if(GamePins.UnderCursor(GamePins.ReadAll())!=null)return false;
-            OpenEditor(null,point);return true;
+            try
+            {
+                if(!Active||editing||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
+                if(!MapBridge.TryCursor(out var point))return false;
+                // Do not change the vanilla click / check behavior of existing pins.
+                if(GamePins.UnderCursor(GamePins.ReadAll())!=null)return false;
+                OpenEditor(null,point);return true;
+            }
+            catch(Exception e)
+            {
+                warn("Map double click fell back to vanilla: "+e.Message);
+                CloseEditor();return false;
+            }
         }
         private string Cat(Minimap.PinType t)
         {
@@ -105,10 +113,10 @@ namespace ValheimNavigation
         }
         private void BuildFrame()
         {
-            Ui.Clear(canvas.Root);blockers.Clear();coordinates=filters=controls=list=editor=null;nameInput=null;
+            Ui.Clear(canvas.Root);blockers.Clear();coordinates=filters=controls=list=editor=scrim=null;nameInput=null;
             Border();
             float w=Mathf.Min(282,area.width-24);
-            coordinates=Panel("Coordinates",area.x+10,area.yMax-116,w,106);
+            coordinates=Panel("Coordinates",area.x+10,area.yMax-140,w,130);
             Text(coordinates,L("WORLD MAP","КАРТА МИРА","WELTKARTE"),TextRole.Title,Tone.Accent,24);
             playerText=Text(coordinates,"",TextRole.Data,Tone.Ink,22);
             cursorText=Text(coordinates,"",TextRole.Data,Tone.Ink,22);
@@ -117,8 +125,9 @@ namespace ValheimNavigation
             // Coordinates are sampled while cursor is over the actual map, so
             // clicking the copy button does not replace the remembered point.
             Button(copy,L("Copy cursor","Коп. курсора","Zeiger kopieren"),()=>{if(lastCursor.HasValue)GUIUtility.systemCopyBuffer=CopyPair(lastCursor.Value);});
-            float cw=Mathf.Min(300,area.width-24);
-            controls=Panel("Map controls",area.center.x-cw/2,area.y+10,cw,44);
+            bool compact=area.width<1040;
+            float cw=compact?Mathf.Min(300,area.width-368):300;
+            controls=Panel("Map controls",compact?area.xMax-cw-10:area.center.x-cw/2,area.y+(compact?64:10),cw,44);
             var row=U.Row(controls,"Controls",4);
             var minus=Button(row,"−",()=>MapBridge.ChangeZoom(1.25f));Ui.Size((RectTransform)minus.transform,w:42,flexW:0);minus.interactable=MapBridge.CanZoom;
             var plus=Button(row,"+",()=>MapBridge.ChangeZoom(.8f));Ui.Size((RectTransform)plus.transform,w:42,flexW:0);plus.interactable=MapBridge.CanZoom;
@@ -137,7 +146,7 @@ namespace ValheimNavigation
             bool narrow=width<490;
             if(narrow){left=area.x+10;width=area.width-20;}
             float h=78;
-            filters=Panel("Pin categories",left,narrow?area.yMax-202:area.yMax-h-10,width,h);
+            filters=Panel("Pin categories",left,narrow?area.yMax-226:area.yMax-h-10,width,h);
             for(int offset=0;offset<Categories.Length;offset+=4)
             {
                 var row=U.Row(filters,"Categories",4);
@@ -154,6 +163,8 @@ namespace ValheimNavigation
             Remove(ref list);
             if(!config.MapPicker.Value)return;
             float w=Mathf.Min(340,area.width-24);
+            var cats=new List<int>{-1};cats.AddRange(available.Where(p=>p.m_save).Select(p=>(int)p.m_type).Distinct().OrderBy(i=>i));if(available.Any(p=>!p.m_save))cats.Add(-2);
+            if(!cats.Contains(category)){category=-1;page=0;}
             var filtered=available.Where(p=>category==-1||(category==-2?!p.m_save:(p.m_save&&(int)p.m_type==category)))
                 .OrderBy(p=>GamePins.Name(p),StringComparer.CurrentCultureIgnoreCase).ThenBy(GamePins.Key,StringComparer.Ordinal).ToList();
             int pages=Math.Max(1,(filtered.Count+PageSize-1)/PageSize);page=Mathf.Clamp(page,0,pages-1);
@@ -162,8 +173,6 @@ namespace ValheimNavigation
             list=Panel("Map targets",area.x+10,area.y+10,w,h);
             Button(list,(expanded?"− ":"+ ")+L("Map pins","Метки карты","Kartenmarkierungen")+" · "+available.Count,()=>{expanded=!expanded;dirty=true;});
             if(!expanded)return;
-            var cats=new List<int>{-1};cats.AddRange(available.Where(p=>p.m_save).Select(p=>(int)p.m_type).Distinct().OrderBy(i=>i));if(available.Any(p=>!p.m_save))cats.Add(-2);
-            if(!cats.Contains(category))category=-1;
             var catLabel=category==-1?L("All","Все","Alle"):category==-2?L("Farms","Фермы","Farmen"):Cat((Minimap.PinType)category);
             Button(list,L("Category: ","Категория: ","Kategorie: ")+catLabel,()=>{category=cats[(cats.IndexOf(category)+1)%cats.Count];page=0;dirty=true;});
             if(items.Length==0)Text(list,L("No pins in category","Нет меток в категории","Keine Markierungen"),TextRole.Caption,Tone.Muted,30);
@@ -191,11 +200,13 @@ namespace ValheimNavigation
         }
         private void CloseEditor()
         {
-            editing=false;nameInput=null;target=null;Remove(ref editor);dirty=true;
+            editing=false;nameInput=null;target=null;Remove(ref editor);Remove(ref scrim);dirty=true;
         }
         private void BuildEditor()
         {
-            Remove(ref editor);
+            Remove(ref editor);Remove(ref scrim);
+            scrim=Ui.Node(canvas.Root,"Editor input blocker");Ui.Stretch(scrim);
+            var overlay=scrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
             bool editable=newPin||MapBridge.OwnEditable(target)&&MapBridge.CanEdit;
             float w=Mathf.Min(350,area.width-20),h=editable?300:172;
             editor=Panel("Pin editor",area.center.x-w/2,area.center.y-h/2,w,h);
@@ -266,7 +277,8 @@ namespace ValheimNavigation
                 string lk=config.MapPicker.Value+"|"+store.Ready+"|"+expanded+"|"+page+"|"+category+"|"+
                     string.Join(";",available.Select(p=>GamePins.Key(p)+":"+store.Contains(GamePins.Key(p))));
                 if(dirty||listKey!=lk){BuildList();listKey=lk;dirty=false;}
-                if(editor!=null)editor.SetAsLastSibling();
+                if(scrim!=null)scrim.SetAsLastSibling();
+            if(editor!=null)editor.SetAsLastSibling();
                 return true;
             }
             catch(Exception e){warn("Enhanced map disabled for this session: "+e);broken=true;Hide();return false;}

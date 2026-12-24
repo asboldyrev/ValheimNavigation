@@ -24,9 +24,9 @@ namespace ValheimNavigation
         internal static readonly Minimap.PinType[] Standard={Minimap.PinType.Icon0,Minimap.PinType.Icon1,Minimap.PinType.Icon2,Minimap.PinType.Icon3,Minimap.PinType.Icon4};
         internal static bool IsStandard(Minimap.PinType type)=>Array.IndexOf(Standard,type)>=0;
         internal static Minimap.PinType SelectedType=>Selected?.GetValue(Minimap.instance) is Minimap.PinType type?type:Minimap.PinType.Icon3;
-        internal static bool CanCenter=>Offset!=null;
-        internal static bool CanZoom=>Zoom!=null;
-        internal static bool CanFilter=>Filters!=null&&Filter!=null;
+        internal static bool CanCenter=>Offset!=null&&Offset.FieldType==typeof(Vector3);
+        internal static bool CanZoom=>Zoom!=null&&Zoom.FieldType==typeof(float);
+        internal static bool CanFilter=>Filters!=null&&Filters.FieldType==typeof(bool[])&&Filter!=null;
         internal static bool CanEdit=>SpriteFor!=null;
         internal static bool TryRect(out Rect rect)
         {
