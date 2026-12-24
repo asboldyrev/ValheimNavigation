@@ -69,7 +69,7 @@ namespace ValheimNavigation
         }
         internal static void Toggle(Minimap.PinType type)
         {
-            if(GamePins.Large&&CanFilter)Filter.Invoke(Minimap.instance,new object[]{type});
+            if(GamePins.Large&&CanFilter)Filter?.Invoke(Minimap.instance,new object[]{type});
         }
         internal static void Center(Vector3 point)
         {
