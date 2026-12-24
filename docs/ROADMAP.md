@@ -2,7 +2,7 @@
 
 - 0.1.0: compass and existing saved pins, independent local tracking.
 - 0.2.0: native large-map UI, coordinates of player and cursor, standard categories and pin editor; retain vanilla map and shared-pin data.
-- 0.3.0: search, coordinates navigation, distance measuring, priority and temporary targets.
+- 0.3.0: search, coordinates navigation, distance measuring and temporary targets. Permanent pin priority deferred.
 - 0.4.0: optional local map layers from observed objects. Default off, explored-territory filtering by actual map exploration, not loaded chunks.
 - 0.5.0: investigate local seed-based location prediction. Distinguish predicted and observed data; whole-world mode opt-in. No required server plugin, external seed upload or world mutations. Seed may not be available on multiplayer clients; allow manual input if feasible.
 
@@ -20,4 +20,8 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 
 0.3.2 adds straight-line distance measurement on the large map. Next: temporary and prioritized compass targets.
 
-0.3.3 adds a single temporary destination. Next: priority for permanent pins, then observed map layers.
+0.3.3 adds a single temporary destination. Next: optional observed map layers (0.4.0).
+
+## Deferred ideas (not implemented)
+
+- **Priority for permanent pins:** optionally mark saved pins as high priority so the compass prefers them over nearer ordinary pins when markers overlap. Multiple permanent pins could have priority; the temporary destination would still take precedence. User decided to defer this idea until practical usefulness is established. No implementation or release planned for now; revisit if real gameplay demonstrates a need.
