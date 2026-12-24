@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx;
+using BepInEx.Configuration;
+using UnityEngine;
+using ValheimModCore;
+namespace ValheimNavigation
+{
+    [BepInPlugin(Guid,"ValheimNavigation","0.1.0")]
+    [BepInDependency(ModCore.Guid,ModCore.Version)]
+    public sealed class NavigationPlugin:BaseUnityPlugin
+    {
+        internal const string Guid="asboldyrev.valheim.navigation";
+        internal enum PinMode { Selected, All, None }
+        internal ConfigEntry<bool> Show, Names, Distances, Degrees, Checked, Fade, CameraHeading, MapPicker;
+        internal ConfigEntry<int> Scale, Width, Offset, Fov, Range;
+        internal ConfigEntry<PinMode> Mode;
+        private ModRegistration registration;
+        private TrackingStore store;
+        private CompassView compass;
+        private PinPicker picker;
+        private List<Minimap.PinData> pins=new List<Minimap.PinData>();
+        private float nextScan;
+        private bool warned;
+        internal static string L(string en,string ru,string de)=>ModCore.Translate(en,ru,de);
+        private ConfigEntry<int> Int(string name,int value,int min,int max)=>Config.Bind("Compass",name,value,new ConfigDescription(name,new AcceptableValueRange<int>(min,max)));
+        private void Awake()
+        {
+            if(Application.isBatchMode||!ModCore.Ready){enabled=false;return;}
+            Show=Config.Bind("Compass","Visible",true);
+            Names=Config.Bind("Compass","Show names",true);
+            Distances=Config.Bind("Compass","Show distances",true);
+            Degrees=Config.Bind("Compass","Show azimuth",false);
+            Checked=Config.Bind("Compass","Show checked pins",false);
+            Fade=Config.Bind("Compass","Fade distant pins",true);
+            CameraHeading=Config.Bind("Compass","Camera heading",true);
+            MapPicker=Config.Bind("Map","Show tracking panel",true);
+            Scale=Int("Relative scale",100,60,150);Width=Int("Width",620,360,900);
+            Offset=Int("Top offset",16,0,350);Fov=Int("Angular span",120,60,180);Range=Int("Range metres",2000,100,10000);
+            Mode=Config.Bind("Compass","Pin mode",PinMode.Selected);
+            var toggle=Config.Bind("Keys","Toggle compass",new KeyboardShortcut(KeyCode.None));
+            var track=Config.Bind("Keys","Track pin under cursor",new KeyboardShortcut(KeyCode.None));
+            store=new TrackingStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","tracking"),m=>Logger.LogWarning(m));
+            compass=new CompassView(this);picker=new PinPicker(this,store);
+            registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
+            var s=registration.AddSection(()=>L("Compass","Компас","Kompass"));
+            s.AddToggle(Show,()=>L("Show compass","Показывать компас","Kompass anzeigen"));
+            s.AddToggle(CameraHeading,()=>L("Follow camera","Направление камеры","Kamerarichtung"));
+            s.AddToggle(Degrees,()=>L("Show azimuth","Показывать азимут","Azimut anzeigen"));
+            s.AddSlider(Scale,()=>L("Relative scale","Относительный масштаб","Relative Größe"),60,150,v=>v+"%");
+            s.AddSlider(Width,()=>L("Width","Ширина","Breite"),360,900,v=>v+" px");
+            s.AddSlider(Offset,()=>L("Top offset","Отступ сверху","Oberer Abstand"),0,350,v=>v+" px");
+            s.AddSlider(Fov,()=>L("Angular span","Угловой охват","Winkelbereich"),60,180,v=>v+"°");
+            s=registration.AddSection(()=>L("Map pins","Метки карты","Kartenmarkierungen"));
+            s.AddChoice(Mode,()=>L("Pin mode","Режим меток","Markierungsmodus"),new[]{PinMode.Selected,PinMode.All,PinMode.None},v=>v==PinMode.Selected?L("Selected","Выбранные","Ausgewählte"):v==PinMode.All?L("All saved pins","Все сохранённые","Alle gespeicherten"):L("None","Без меток","Keine"));
+            s.AddToggle(Names,()=>L("Show names","Показывать названия","Namen anzeigen"));
+            s.AddToggle(Distances,()=>L("Show distances","Показывать расстояния","Entfernungen anzeigen"));
+            s.AddToggle(Checked,()=>L("Show crossed-out pins","Показывать зачёркнутые метки","Abgehakte Markierungen"));
+            s.AddToggle(Fade,()=>L("Fade distant pins","Затухание дальних меток","Entfernte Markierungen verblassen"));
+            s.AddSlider(Range,()=>L("Maximum distance","Максимальное расстояние","Maximale Entfernung"),100,10000,v=>v+" m");
+            s.AddToggle(MapPicker,()=>L("Map tracking panel","Панель целей на карте","Zielliste auf Karte"));
+            s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
+            s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
+            s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
+            Logger.LogInfo("ValheimNavigation 0.1.0 initialized. Saved pin reader: "+GamePins.Available);
+        }
+        private void TrackCursor()
+        {
+            if(!GamePins.Large||!store.Ready)return;
+            try
+            {
+                var pin=GamePins.UnderCursor(GamePins.Read());
+                if(pin!=null){store.Toggle(GamePins.Key(pin));picker.Invalidate();}
+            }
+            catch(Exception e){Logger.LogWarning("Cursor tracking unavailable: "+e.Message);}
+        }
+        private void LateUpdate()
+        {
+            if(compass==null)return;
+            try
+            {
+                var player=Player.m_localPlayer;
+                if(player==null||Minimap.instance==null)
+                {
+                    compass.Hide();picker.Hide();store.Switch(null);pins.Clear();nextScan=0;return;
+                }
+                if(Time.unscaledTime>=nextScan)
+                {
+                    nextScan=Time.unscaledTime+.4f;
+                    store.Switch(GamePins.Scope());pins=GamePins.Read();
+                }
+                bool map=GamePins.Large;
+                if(map&&MapPicker.Value&&!ModCore.SettingsOpen)picker.Render(pins,player.transform.position);else picker.Hide();
+                if(!Show.Value||map){compass.Hide();return;}
+                var forward=player.transform.forward;
+                if(CameraHeading.Value&&GameCamera.instance!=null)forward=GameCamera.instance.transform.forward;
+                var heading=NavigationMath.Bearing(forward.x,forward.z);
+                compass.Render(player.transform.position,heading,pins.Where(p=>
+                    Mode.Value!=PinMode.None&&(Mode.Value==PinMode.All||store.Contains(GamePins.Key(p)))&&(Checked.Value||!p.m_checked)));
+            }
+            catch(Exception e)
+            {
+                compass.Hide();picker.Hide();
+                if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
+            }
+        }
+        private void OnDestroy(){store?.Flush();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+    }
+}

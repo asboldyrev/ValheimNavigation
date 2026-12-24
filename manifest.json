@@ -1,0 +1,10 @@
+{
+  "name": "ValheimNavigation",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/asboldyrev/ValheimNavigation",
+  "description": "Experimental native compass and local map-pin tracking. Client-only, powered by ValheimModCore.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360",
+    "asboldyrev-ValheimModCore-0.1.2"
+  ]
+}

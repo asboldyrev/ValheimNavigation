@@ -1,0 +1,37 @@
+name: Build ValheimNavigation
+on:
+  push:
+    branches: ['experimental/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: asboldyrev/ValheimModCore
+          ref: a6dde6456e4517f2b9c47b2a8f6799f78fe9fe92
+          path: _core
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project tests/NavigationTests/NavigationTests.csproj -c Release
+      - run: dotnet restore src/ValheimNavigation.csproj --configfile src/NuGet.Config -p:CoreRoot="${{ github.workspace }}/_core"
+      - run: dotnet build src/ValheimNavigation.csproj -c Release --no-restore -p:CoreRoot="${{ github.workspace }}/_core"
+      - run: python3 package_mod.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ValheimNavigation-0.1.0
+          path: |
+            src/bin/Release/net462/ValheimNavigation.dll
+            README.md
+            LICENSE
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ValheimNavigation-0.1.0-r2modman
+          path: dist/*.zip
+          if-no-files-found: error

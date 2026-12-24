@@ -1,0 +1,11 @@
+# Navigation roadmap
+
+- 0.1.0: compass and existing saved pins, independent local tracking.
+- 0.2.0: native large-map UI, coordinates of player and cursor, standard categories and pin editor; retain vanilla map and shared-pin data.
+- 0.3.0: search, coordinates navigation, distance measuring, priority and temporary targets.
+- 0.4.0: optional local map layers from observed objects. Default off, explored-territory filtering by actual map exploration, not loaded chunks.
+- 0.5.0: investigate local seed-based location prediction. Distinguish predicted and observed data; whole-world mode opt-in. No required server plugin, external seed upload or world mutations. Seed may not be available on multiplayer clients; allow manual input if feasible.
+
+Keep vanilla pin format and cartography compatible. Additional styling/metadata remains local. No new custom pin IDs in vanilla save format. Preserve FarmChunkClient's existing temporary pins on vanilla map; future optional layer integration, no hard dependency or changes to FarmChunkClient now. Core remains unchanged.
+
+SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and MapCoordinatesDisplay are functional references. No third-party mod DLL dependencies.
