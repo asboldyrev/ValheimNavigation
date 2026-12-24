@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ValheimNavigation
 {
@@ -7,9 +8,21 @@ namespace ValheimNavigation
     {
         private readonly Harmony harmony=new Harmony("asboldyrev.valheim.navigation.map");
         internal static WorldMapView View;
+        private static bool nameHookInstalled;
         internal MapHooks(WorldMapView view,Action<string> warn)
         {
-            View=view;
+            View=view;nameHookInstalled=false;
+            try
+            {
+                var method=AccessTools.Method(typeof(Minimap),"ShowPinNameInput",new[]{typeof(Vector3)});
+                if(method!=null)
+                {
+                    harmony.Patch(method,prefix:new HarmonyMethod(typeof(MapHooks),nameof(NamePrefix)));
+                    nameHookInstalled=true;
+                }
+                else warn("Native pin name entry hook missing; using double-click fallback.");
+            }
+            catch(Exception e){warn("Native pin name entry hook: "+e.Message);}
             foreach(string name in new[]{"OnMapLeftClick","OnMapRightClick","OnMapMiddleClick","OnMapDblClick","InTextInput"})
             {
                 try
@@ -48,9 +61,17 @@ namespace ValheimNavigation
         {
             if(View==null)return true;
             if(View.BlockPointer())return false;
-            return !View.BeginAtCursor();
+            // Let the game decide whether the click actually creates a pin;
+            // intercept at the native creation entry point before AddPin.
+            return nameHookInstalled||!View.BeginAtCursor();
+        }
+        private static bool NamePrefix(Vector3 __0)
+        {
+            if(View==null)return true;
+            if(View.BlockPointer())return false;
+            return !View.BeginAtPosition(__0);
         }
         private static void TextPostfix(ref bool __result){if(View!=null&&View.TextFocused)__result=true;}
-        public void Dispose(){View=null;harmony.UnpatchSelf();}
+        public void Dispose(){View=null;nameHookInstalled=false;harmony.UnpatchSelf();}
     }
 }

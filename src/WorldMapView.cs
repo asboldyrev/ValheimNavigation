@@ -130,14 +130,20 @@ namespace ValheimNavigation
                 if(!Active||editing||toolMode!=0||measure.Active||goalView.BlocksClicks||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
                 if(!MapBridge.TryCursor(out var point))return false;
                 // Do not change the vanilla click / check behavior of existing pins.
-                if(GamePins.UnderCursor(GamePins.ReadAll())!=null)return false;
-                OpenEditor(null,point);return true;
+                if(GamePins.UnderCursor(GamePins.ReadAll().Where(p=>p.m_save&&CategoryVisible(p.m_type)))!=null)return false;
+                return BeginAtPosition(point);
             }
             catch(Exception e)
             {
                 warn("Map double click fell back to vanilla: "+e.Message);
                 CloseEditor();return false;
             }
+        }
+        internal bool BeginAtPosition(Vector3 point)
+        {
+            if(!Active||editing||toolMode!=0||measure.Active||goalView.BlocksClicks||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
+            try{OpenEditor(null,point);return true;}
+            catch(Exception e){warn("Enhanced pin entry fell back to vanilla: "+e);CloseEditor();return false;}
         }
         private string Cat(Minimap.PinType t)
         {

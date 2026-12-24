@@ -87,3 +87,10 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Optional observed resource layers: copper deposits, ancient roots and giant skulls.
 - Local world/character-scoped storage, spatial index, bounded scanning and grouped map overlay; default off and explored-only.
 - Explicit all-observed mode, independent layer toggles; no changes to native pins, fog or server. Last-known points are retained until future confirmed removal support.
+
+## 0.4.1 (experimental)
+
+- Improve skull detection with brain evidence, canonical prefab names and nearby collider hierarchy; bounded diagnostics.
+- Smooth per-frame resource marker placement with separately refreshed groups; 48-unit distance-based grouping across cell boundaries.
+- Restore enhanced pin creation at native name-entry method; keep normal native interactions and fallback.
+- Preserve observed data format and previously tested features.

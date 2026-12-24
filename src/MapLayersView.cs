@@ -10,15 +10,15 @@ namespace ValheimNavigation
     internal sealed class MapLayersView
     {
         private const int MaxMarkers=400;
-        private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;}
-        private sealed class Group{internal LayerKind Kind;internal Vector2 Point;internal int Count;}
+        private const float Margin=144;
+        private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;internal LayerGroup Group;}
         private readonly List<Marker> pool=new List<Marker>();
-        private readonly Dictionary<long,Group> groups=new Dictionary<long,Group>();
+        private List<LayerGroup> groups=new List<LayerGroup>();
         private RectTransform root;
-        private float next;
+        private float refreshAt,explorationAt;
         private int revision=-1,mask=-1;
         private bool previousAll;
-        private Vector3 previousOrigin,previousX,previousY;
+        private Vector3 previousOrigin,previousU,previousV;
         private Rect previousArea;
         internal int VisibleGroups{get;private set;}
         internal int TotalGroups{get;private set;}
@@ -28,11 +28,11 @@ namespace ValheimNavigation
         internal static Color Tint(LayerKind k)=>k==LayerKind.Copper?new Color32(222,157,101,255):
             k==LayerKind.Root?new Color32(145,217,123,255):new Color32(208,181,231,255);
         private static string Symbol(LayerKind k)=>k==LayerKind.Copper?"M":k==LayerKind.Root?"R":"S";
-        internal void ForgetView(){root=null;pool.Clear();revision=-1;next=0;}
+        internal void ForgetView(){root=null;pool.Clear();groups.Clear();revision=-1;refreshAt=explorationAt=0;}
         internal void Hide()
         {
             if(root!=null)root.gameObject.SetActive(false);
-            VisibleGroups=TotalGroups=VisibleObjects=0;revision=-1;next=0;
+            VisibleGroups=TotalGroups=VisibleObjects=0;revision=-1;refreshAt=explorationAt=0;
         }
         private Marker Get(Ui u,int i)
         {
@@ -50,49 +50,65 @@ namespace ValheimNavigation
             if(!MapBridge.Project(new Vector3(origin.x*factor,origin.y*factor,0),out var w0)||
                 !MapBridge.Project(new Vector3((origin.x+step)*factor,origin.y*factor,0),out var wx)||
                 !MapBridge.Project(new Vector3(origin.x*factor,(origin.y+step)*factor,0),out var wy)){Hide();return;}
-            bool moved=!w0.Equals(previousOrigin)||!wx.Equals(previousX)||!wy.Equals(previousY)||!area.Equals(previousArea);
-            // Recompute after pan/zoom, changed data/filter, or exploration.
-            // Limit expensive candidate grouping to 10Hz during movement.
+            var basisU=wx-w0;var basisV=wy-w0;
+            if(!MapMeasureMath.Inverse(0,0,basisU.x,basisU.z,basisV.x,basisV.z,out _,out _)){Hide();return;}
+            Vector2 Project(float x,float z)
+            {
+                if(!MapMeasureMath.Inverse(x-w0.x,z-w0.z,basisU.x,basisU.z,basisV.x,basisV.z,out var sx,out var sy))
+                    return new Vector2(float.NaN,float.NaN);
+                return origin+new Vector2((float)sx*step,(float)sy*step);
+            }
+            bool changed=revision!=store.Revision||mask!=enabledMask||previousAll!=allObserved||!area.Equals(previousArea);
+            bool zoomChanged=(basisU-previousU).sqrMagnitude>previousU.sqrMagnitude*.0004f||
+                (basisV-previousV).sqrMagnitude>previousV.sqrMagnitude*.0004f;
+            bool moved=(Project(previousOrigin.x,previousOrigin.z)-origin).sqrMagnitude>Margin*Margin*.25f;
             float now=Time.unscaledTime;
-            bool changed=revision!=store.Revision||mask!=enabledMask||previousAll!=allObserved;
-            if(!changed&&now<next)return;
-            if(!changed&&!moved&&now<next+.9f)return;
-            next=now+.1f;revision=store.Revision;mask=enabledMask;previousAll=allObserved;
-            previousOrigin=w0;previousX=wx;previousY=wy;previousArea=area;
-            if(!MapMeasureMath.Inverse(0,0,wx.x-w0.x,wx.z-w0.z,wy.x-w0.x,wy.z-w0.z,out _,out _)){Hide();return;}
+            // Candidate queries/grouping are throttled, while marker positioning
+            // below follows the exact current projection on every rendered frame.
+            if(changed||(now>=refreshAt&&(moved||zoomChanged||now>=explorationAt)))
+            {
+                refreshAt=now+.10f;explorationAt=now+1;
+                revision=store.Revision;mask=enabledMask;previousAll=allObserved;
+                previousOrigin=w0;previousU=basisU;previousV=basisV;previousArea=area;
+                float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
+                foreach(float sx in new[]{area.xMin-Margin,area.xMax+Margin})foreach(float sy in new[]{area.yMin-Margin,area.yMax+Margin})
+                {
+                    var world=w0+basisU*((sx-origin.x)/step)+basisV*((sy-origin.y)/step);
+                    minX=Mathf.Min(minX,world.x);maxX=Mathf.Max(maxX,world.x);minZ=Mathf.Min(minZ,world.z);maxZ=Mathf.Max(maxZ,world.z);
+                }
+                var candidates=new List<LayerCandidate>();
+                foreach(var p in store.Query(Mathf.Clamp(minX,-100000,100000),Mathf.Clamp(minZ,-100000,100000),Mathf.Clamp(maxX,-100000,100000),Mathf.Clamp(maxZ,-100000,100000)))
+                {
+                    if((enabledMask&(1<<(int)p.Kind))==0||(!allObserved&&!Exploration.Contains(new Vector3(p.X,0,p.Z))))continue;
+                    var pos=Project(p.X,p.Z);
+                    if(float.IsNaN(pos.x)||float.IsNaN(pos.y)||float.IsInfinity(pos.x)||float.IsInfinity(pos.y))continue;
+                    candidates.Add(new LayerCandidate(p,pos.x,pos.y));
+                }
+                groups=LayerGrouping.Build(candidates);
+            }
             if(root==null)
             {
                 root=Ui.Node(parent,"Observed layers");Ui.Place(root,Vector2.zero,Vector2.zero,0,0,0,0);root.SetAsFirstSibling();
             }
             root.gameObject.SetActive(true);
             var bounds=Rect.MinMaxRect(area.xMin+18,area.yMin+18,area.xMax-18,area.yMax-18);
-            float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
-            foreach(float sx in new[]{bounds.xMin,bounds.xMax})foreach(float sy in new[]{bounds.yMin,bounds.yMax})
+            int used=0;TotalGroups=VisibleObjects=0;
+            foreach(var g in groups)
             {
-                var w=w0+(wx-w0)*((sx-origin.x)/step)+(wy-w0)*((sy-origin.y)/step);
-                minX=Mathf.Min(minX,w.x);maxX=Mathf.Max(maxX,w.x);minZ=Mathf.Min(minZ,w.z);maxZ=Mathf.Max(maxZ,w.z);
-            }
-            groups.Clear();VisibleObjects=0;
-            foreach(var p in store.Query(Mathf.Clamp(minX,-100000,100000),Mathf.Clamp(minZ,-100000,100000),Mathf.Clamp(maxX,-100000,100000),Mathf.Clamp(maxZ,-100000,100000)))
-            {
-                if((enabledMask&(1<<(int)p.Kind))==0||(!allObserved&&!Exploration.Contains(new Vector3(p.X,0,p.Z))))continue;
-                if(!MapMeasureMath.Inverse(p.X-w0.x,p.Z-w0.z,wx.x-w0.x,wx.z-w0.z,wy.x-w0.x,wy.z-w0.z,out var x,out var y))continue;
-                var pos=origin+new Vector2((float)x*step,(float)y*step);
+                var p=g.Anchor.World;var pos=Project(p.X,p.Z);
                 if(!bounds.Contains(pos))continue;
-                VisibleObjects++;
-                int cx=Mathf.FloorToInt((pos.x-bounds.xMin)/30),cy=Mathf.FloorToInt((pos.y-bounds.yMin)/30);
-                long key=((long)(int)p.Kind<<48)|((long)cx<<24)|(uint)cy;
-                if(!groups.TryGetValue(key,out var g))groups.Add(key,g=new Group{Kind=p.Kind,Point=pos});
-                g.Count++;
+                TotalGroups++;VisibleObjects+=g.Count;
+                if(used>=MaxMarkers)continue;
+                var marker=Get(u,used++);
+                if(!marker.Root.gameObject.activeSelf)marker.Root.gameObject.SetActive(true);
+                Ui.Place(marker.Root,Vector2.zero,new Vector2(.5f,.5f),pos.x,pos.y,g.Count>1?34:24,23);
+                if(marker.Group!=g)
+                {
+                    marker.Group=g;marker.Label.color=Tint(p.Kind);
+                    Ui.Set(marker.Label,Symbol(p.Kind)+(g.Count>1?g.Count.ToString():""));
+                }
             }
-            TotalGroups=groups.Count;int used=0;
-            foreach(var g in groups.Values.OrderBy(g=>(g.Point-origin).sqrMagnitude).ThenBy(g=>g.Kind).Take(MaxMarkers))
-            {
-                var marker=Get(u,used++);marker.Root.gameObject.SetActive(true);
-                Ui.Place(marker.Root,Vector2.zero,new Vector2(.5f,.5f),g.Point.x,g.Point.y,g.Count>1?34:24,23);
-                marker.Label.color=Tint(g.Kind);Ui.Set(marker.Label,Symbol(g.Kind)+(g.Count>1?g.Count.ToString():""));
-            }
-            for(int i=used;i<pool.Count;i++)pool[i].Root.gameObject.SetActive(false);
+            for(int i=used;i<pool.Count;i++)if(pool[i].Root.gameObject.activeSelf)pool[i].Root.gameObject.SetActive(false);
             VisibleGroups=used;
         }
     }

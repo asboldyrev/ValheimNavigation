@@ -27,3 +27,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 - **Priority for permanent pins:** optionally mark saved pins as high priority so the compass prefers them over nearer ordinary pins when markers overlap. Multiple permanent pins could have priority; the temporary destination would still take precedence. User decided to defer this idea until practical usefulness is established. No implementation or release planned for now; revisit if real gameplay demonstrates a need.
 
 0.4.0 first pass implements opt-in observed copper/root/skull layers, local persistence, explored-only filtering and basic display grouping. Next: broaden resource catalog, object details, verified depletion handling, and FarmChunk integration. Permanent pin priority remains deferred.
+
+0.4.1 is a corrective iteration: skull discovery, marker motion and grouping, enhanced pin creation. Broader resource catalog remains next after in-game verification.

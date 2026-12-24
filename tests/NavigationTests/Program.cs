@@ -157,6 +157,28 @@ static class Program
             observed.Switch(null);Check(!observed.Ready&&observed.Count==0,"disconnect");
         }
         finally{if(Directory.Exists(layerDir))Directory.Delete(layerDir,true);}
+        Check(LayerCatalog.TryKind("giant_brain_frac(Clone)",out var brainKind)&&brainKind==LayerKind.Skull,"brain fallback");
+        var grouped=LayerGrouping.Build(new[]{
+            new LayerCandidate(new ObservedPoint(LayerKind.Copper,0,0),47,0),
+            new LayerCandidate(new ObservedPoint(LayerKind.Copper,1,0),49,0),
+            new LayerCandidate(new ObservedPoint(LayerKind.Copper,2,0),110,0),
+            new LayerCandidate(new ObservedPoint(LayerKind.Root,1,0),49,0)
+        });
+        Check(grouped.Count==3&&grouped[0].Count==2,"distance across bin boundary; preserve kinds");
+        var translated=LayerGrouping.Build(new[]{
+            new LayerCandidate(new ObservedPoint(LayerKind.Copper,0,0),-100,30),
+            new LayerCandidate(new ObservedPoint(LayerKind.Copper,1,0),-98,30)
+        });
+        Check(translated.Count==1&&translated[0].Count==2,"translation independent grouping");
+        string skullDir=Path.Combine(Path.GetTempPath(),"nav-skull-tests-"+Guid.NewGuid());
+        try
+        {
+            var skulls=new ObservedLayers(skullDir,m=>throw new Exception(m));skulls.Switch("world");
+            Check(skulls.Observe(LayerKind.Skull,0,0)&&!skulls.Observe(LayerKind.Skull,3,4),"coalesce brain and shell");
+            Check(skulls.Observe(LayerKind.Skull,10,0),"separate skulls");
+            skulls.Switch(null);
+        }
+        finally{if(Directory.Exists(skullDir))Directory.Delete(skullDir,true);}
         Console.WriteLine("Navigation tests passed.");
     }
 }

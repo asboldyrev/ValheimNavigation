@@ -21,7 +21,7 @@ namespace ValheimNavigation
             {
                 case "rock4_copper":case "rock4_copper_frac":case "MineRock_Copper":return true;
                 case "YggdrasilRoot":kind=LayerKind.Root;return true;
-                case "giant_skull":case "giant_skull_frac":kind=LayerKind.Skull;return true;
+                case "giant_skull":case "giant_skull_frac":case "giant_brain":case "giant_brain_frac":kind=LayerKind.Skull;return true;
                 default:return false;
             }
         }
@@ -63,9 +63,15 @@ namespace ValheimNavigation
             if(!cells.TryGetValue(cell,out var list))cells.Add(cell,list=new List<ObservedPoint>());
             list.Add(point);return true;
         }
+        // Skull shell and brain can have slightly different transform origins.
+        // Preserve the first known position rather than counting both as skulls.
         internal bool Observe(LayerKind kind,float x,float z)
         {
-            if(!Ready||!Insert(kind,x,z))return false;
+            if(!Ready||!Valid(x)||!Valid(z))return false;
+            if(kind==LayerKind.Skull)
+                foreach(var old in Query(x-8,z-8,x+8,z+8))
+                    if(old.Kind==kind&&(old.X-x)*(old.X-x)+(old.Z-z)*(old.Z-z)<=64)return false;
+            if(!Insert(kind,x,z))return false;
             dirty=true;Revision++;return true;
         }
         internal IEnumerable<ObservedPoint> Query(float x0,float z0,float x1,float z1)
