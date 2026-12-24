@@ -65,6 +65,19 @@ static class Program
         Check(scale.Restore(80)==40&&scale.Restore(50)==50,"restore only owned value");
         var labelScale=new ScaleBaseline<float>();
         Check(labelScale.Apply(1,.5f,multiply)==.5f&&scale.Restore(80)==40,"independent text scaling");
+        var iconFaults=new ScaleFaults<string>();var nameFaults=new ScaleFaults<string>();
+        nameFaults.Record("destroyed label");
+        Check(nameFaults.IsBlocked("destroyed label")&&!nameFaults.IsBlocked("healthy label"),"bad label isolated from other labels");
+        Check(!iconFaults.IsBlocked("destroyed label"),"label fault does not block icon channel");
+        iconFaults.Record("bad icon");
+        Check(!nameFaults.IsBlocked("bad icon"),"icon fault does not block label channel");
+        nameFaults.Reset();
+        Check(!nameFaults.IsBlocked("destroyed label")&&iconFaults.IsBlocked("bad icon"),"independent retry on slider change");
+        iconFaults.Reset();
+        Check(!iconFaults.IsBlocked("bad icon"),"retry after map reopen");
+        Check(PinScaleMath.Factor(50)==.5f&&PinScaleMath.Factor(95)==.95f,"reported scale combination");
+        Check(scale.Apply(40,.5f,multiply)==20&&labelScale.Apply(1,.95f,multiply)==.95f,"independent scale sequence");
+        Check(scale.Apply(20,1f,multiply)==40,"return to native icon size");
         Console.WriteLine("Navigation tests passed.");
     }
 }

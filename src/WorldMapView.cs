@@ -196,9 +196,10 @@ namespace ValheimNavigation
         }
         private void UpdatePinScaleControls()
         {
-            iconSlider.interactable=pinScale.CanIcons;nameSlider.interactable=pinScale.CanNames;
-            iconSlider.SetValueWithoutNotify(config.MapIconScale.Value);
-            nameSlider.SetValueWithoutNotify(config.MapNameScale.Value);
+            if(iconSlider.interactable!=pinScale.CanIcons)iconSlider.interactable=pinScale.CanIcons;
+            if(nameSlider.interactable!=pinScale.CanNames)nameSlider.interactable=pinScale.CanNames;
+            if(iconSlider.value!=config.MapIconScale.Value)iconSlider.SetValueWithoutNotify(config.MapIconScale.Value);
+            if(nameSlider.value!=config.MapNameScale.Value)nameSlider.SetValueWithoutNotify(config.MapNameScale.Value);
             Ui.Set(iconPercentText,config.MapIconScale.Value+"%");Ui.Set(namePercentText,config.MapNameScale.Value+"%");
         }
         private Vector3? lastCursor;

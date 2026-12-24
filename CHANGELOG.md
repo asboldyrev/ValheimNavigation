@@ -51,3 +51,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Independent large-map pin icon and name size sliders (50–200%), using Core controls. Persist settings and expose them in World map settings.
 - Preserve native pin data, filters, minimap and compass; restore native presentation when leaving the enhanced map.
 - Adjust selector placement for taller bottom-right controls; add scale baseline tests.
+
+## 0.2.7 (experimental)
+
+- Fix shared failure latch that could disable both map scale sliders until restart.
+- Guard destroyed Unity text references; isolate scaling and restoration failures per pin and channel, with bounded diagnostic logging.
+- Retry failed targets after changing the respective scale or reopening the map. Retain settings and unrelated map behavior.

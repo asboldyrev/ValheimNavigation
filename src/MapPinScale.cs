@@ -14,20 +14,22 @@ namespace ValheimNavigation
         private static readonly FieldInfo IconRoot=AccessTools.Field(typeof(Minimap.PinData),"m_uiElement");
         private static readonly FieldInfo NameData=AccessTools.Field(typeof(Minimap.PinData),"m_NamePinData");
         private static readonly Dictionary<Type,MemberInfo> NameMembers=new Dictionary<Type,MemberInfo>();
-        private static readonly Func<Vector2,float,Vector2> MultiplySize=(v,s)=>v*s;
-        private static readonly Func<Vector3,float,Vector3> MultiplyText=(v,s)=>new Vector3(v.x*s,v.y*s,v.z);
-        private readonly Dictionary<RectTransform,ScaleBaseline<Vector2>> icons=new Dictionary<RectTransform,ScaleBaseline<Vector2>>();
-        private readonly Dictionary<RectTransform,ScaleBaseline<Vector3>> names=new Dictionary<RectTransform,ScaleBaseline<Vector3>>();
-        private readonly HashSet<RectTransform> seenIcons=new HashSet<RectTransform>(),seenNames=new HashSet<RectTransform>();
-        private readonly List<RectTransform> stale=new List<RectTransform>();
-        private readonly Action<string> warn;
-        private bool failed;
-        internal MapPinScale(Action<string> warn){this.warn=warn;}
-        internal bool CanIcons=>!failed&&IconRoot!=null;
-        internal bool CanNames=>!failed&&NameData!=null;
+        private readonly Channel<Vector2> icons;
+        private readonly Channel<Vector3> names;
+        internal MapPinScale(Action<string> warn)
+        {
+            icons=new Channel<Vector2>("icons",warn,IconRect,r=>r.sizeDelta,(r,v)=>r.sizeDelta=v,(v,s)=>v*s);
+            names=new Channel<Vector3>("names",warn,NameRect,r=>r.localScale,(r,v)=>r.localScale=v,
+                (v,s)=>new Vector3(v.x*s,v.y*s,v.z));
+        }
+        // Availability describes the API, not the success of one particular pin.
+        internal bool CanIcons=>IconRoot!=null;
+        internal bool CanNames=>NameData!=null;
+        private static RectTransform IconRect(Minimap.PinData pin)=>IconRoot?.GetValue(pin) as RectTransform;
         private static RectTransform NameRect(Minimap.PinData pin)
         {
-            var data=NameData?.GetValue(pin);if(data==null)return null;
+            var data=NameData?.GetValue(pin);
+            if(data==null||(data is UnityEngine.Object unityData&&unityData==null))return null;
             var type=data.GetType();
             if(!NameMembers.TryGetValue(type,out var member))
             {
@@ -36,74 +38,96 @@ namespace ValheimNavigation
             }
             var value=member is PropertyInfo property?property.GetValue(data,null):
                 member is FieldInfo field?field.GetValue(data):null;
-            return (value as TMP_Text)?.rectTransform;
+            // Do not use ?. on Unity objects: a destroyed component can have
+            // a non-null CLR reference but throw when accessing rectTransform.
+            var text=value as TMP_Text;
+            return text==null?null:text.rectTransform;
         }
         private static bool OnMap(RectTransform rect,Transform root)
             =>rect!=null&&root!=null&&rect.gameObject.activeInHierarchy&&rect.IsChildOf(root);
-        internal void Apply(Transform root,List<Minimap.PinData> pins,int iconPercent,int namePercent)
+
+        // Independent channel per presentation property. A missing, destroyed
+        // or throwing pin cannot disable either slider or other live pins.
+        private sealed class Channel<T>
         {
-            if(failed||root==null||!GamePins.Large){Restore();return;}
-            float iconFactor=PinScaleMath.Factor(iconPercent),nameFactor=PinScaleMath.Factor(namePercent);
-            if(iconFactor==1f&&nameFactor==1f){if(icons.Count+names.Count>0)Restore();return;}
-            try
+            private readonly string label;
+            private readonly Action<string> warn;
+            private readonly Func<Minimap.PinData,RectTransform> resolve;
+            private readonly Func<RectTransform,T> read;
+            private readonly Action<RectTransform,T> write;
+            private readonly Func<T,float,T> multiply;
+            private readonly Dictionary<RectTransform,ScaleBaseline<T>> states=new Dictionary<RectTransform,ScaleBaseline<T>>();
+            private readonly HashSet<RectTransform> seen=new HashSet<RectTransform>();
+            private readonly List<RectTransform> stale=new List<RectTransform>();
+            private readonly ScaleFaults<Minimap.PinData> faults=new ScaleFaults<Minimap.PinData>();
+            private int reports;
+            private float previous=1f;
+            internal Channel(string label,Action<string> warn,Func<Minimap.PinData,RectTransform> resolve,
+                Func<RectTransform,T> read,Action<RectTransform,T> write,Func<T,float,T> multiply)
+            {this.label=label;this.warn=warn;this.resolve=resolve;this.read=read;this.write=write;this.multiply=multiply;}
+            private void Report(string operation,Exception e)
             {
-                seenIcons.Clear();seenNames.Clear();
+                // Limit log noise even if the player drags a slider or reopens
+                // the map repeatedly. Include the real exception and stack.
+                if(reports++<3)warn("Map pin scaling ("+label+", "+operation+"): "+e);
+            }
+            private void Set(RectTransform rect,T value)
+            {
+                if(rect!=null&&!EqualityComparer<T>.Default.Equals(read(rect),value))write(rect,value);
+            }
+            private void RestoreOne(RectTransform rect,ScaleBaseline<T> state)
+            {
+                if(rect==null)return;
+                try{Set(rect,state.Restore(read(rect)));}
+                catch(Exception e){Report("restore",e);}
+            }
+            internal void Apply(Transform root,List<Minimap.PinData> pins,float factor)
+            {
+                if(previous!=factor){faults.Reset();previous=factor;}
+                if(factor==1f){if(states.Count!=0)Restore();return;}
+                seen.Clear();
                 foreach(var pin in pins)
                 {
-                    if(pin==null)continue;
-                    if(CanIcons&&iconFactor!=1f)
+                    if(pin==null||faults.IsBlocked(pin))continue;
+                    RectTransform rect=null;
+                    try
                     {
-                        var rect=IconRoot.GetValue(pin) as RectTransform;
-                        if(OnMap(rect,root)&&seenIcons.Add(rect))
-                        {
-                            if(!icons.TryGetValue(rect,out var state))
-                                icons.Add(rect,state=new ScaleBaseline<Vector2>());
-                            var size=state.Apply(rect.sizeDelta,iconFactor,MultiplySize);
-                            if(!rect.sizeDelta.Equals(size))rect.sizeDelta=size;
-                        }
+                        rect=resolve(pin);
+                        if(!OnMap(rect,root)||!seen.Add(rect))continue;
+                        if(!states.TryGetValue(rect,out var state))
+                            states.Add(rect,state=new ScaleBaseline<T>());
+                        Set(rect,state.Apply(read(rect),factor,multiply));
                     }
-                    if(CanNames&&nameFactor!=1f)
+                    catch(Exception e)
                     {
-                        var rect=NameRect(pin);
-                        if(OnMap(rect,root)&&seenNames.Add(rect))
-                        {
-                            if(!names.TryGetValue(rect,out var state))
-                                names.Add(rect,state=new ScaleBaseline<Vector3>());
-                            var scale=state.Apply(rect.localScale,nameFactor,MultiplyText);
-                            if(!rect.localScale.Equals(scale))rect.localScale=scale;
-                        }
+                        faults.Record(pin);
+                        // Let the cleanup pass restore just this target if it
+                        // had a previous value. All other targets continue.
+                        if(rect!=null)seen.Remove(rect);
+                        Report("apply",e);
                     }
                 }
-                // Restore disappearing/reparented/hidden pins and forget destroyed
-                // objects. This also handles one slider returning to 100%.
                 stale.Clear();
-                foreach(var pair in icons)if(pair.Key==null||!seenIcons.Contains(pair.Key))
+                foreach(var pair in states)
                 {
-                    if(pair.Key!=null){var value=pair.Value.Restore(pair.Key.sizeDelta);if(!pair.Key.sizeDelta.Equals(value))pair.Key.sizeDelta=value;}
-                    stale.Add(pair.Key);
+                    if(pair.Key!=null&&seen.Contains(pair.Key))continue;
+                    RestoreOne(pair.Key,pair.Value);stale.Add(pair.Key);
                 }
-                foreach(var key in stale)icons.Remove(key);
-                stale.Clear();
-                foreach(var pair in names)if(pair.Key==null||!seenNames.Contains(pair.Key))
-                {
-                    if(pair.Key!=null){var value=pair.Value.Restore(pair.Key.localScale);if(!pair.Key.localScale.Equals(value))pair.Key.localScale=value;}
-                    stale.Add(pair.Key);
-                }
-                foreach(var key in stale)names.Remove(key);
+                foreach(var key in stale)states.Remove(key);
             }
-            catch(Exception e)
+            internal void Restore()
             {
-                Restore();failed=true;warn("Map pin scaling disabled for this session: "+e.Message);
+                foreach(var pair in states)RestoreOne(pair.Key,pair.Value);
+                states.Clear();seen.Clear();stale.Clear();faults.Reset();previous=1f;
             }
         }
-        internal void Restore()
+        internal void Apply(Transform root,List<Minimap.PinData> pins,int iconPercent,int namePercent)
         {
-            foreach(var pair in icons)if(pair.Key!=null)
-            {var value=pair.Value.Restore(pair.Key.sizeDelta);if(!pair.Key.sizeDelta.Equals(value))pair.Key.sizeDelta=value;}
-            foreach(var pair in names)if(pair.Key!=null)
-            {var value=pair.Value.Restore(pair.Key.localScale);if(!pair.Key.localScale.Equals(value))pair.Key.localScale=value;}
-            icons.Clear();names.Clear();seenIcons.Clear();seenNames.Clear();stale.Clear();
+            if(root==null||!GamePins.Large){Restore();return;}
+            if(CanIcons)icons.Apply(root,pins,PinScaleMath.Factor(iconPercent));
+            if(CanNames)names.Apply(root,pins,PinScaleMath.Factor(namePercent));
         }
+        internal void Restore(){icons.Restore();names.Restore();}
         public void Dispose()=>Restore();
     }
 }
