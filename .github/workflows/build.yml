@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: asboldyrev/ValheimModCore
-          ref: a6dde6456e4517f2b9c47b2a8f6799f78fe9fe92
+          ref: 7da3eec3c038f7e6332f8f7e0ba35b85ec2a7f5c
           path: _core
       - uses: actions/setup-dotnet@v4
         with:
@@ -24,7 +24,7 @@ jobs:
       - run: python3 package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: ValheimNavigation-0.2.2
+          name: ValheimNavigation-0.2.3
           path: |
             src/bin/Release/net462/ValheimNavigation.dll
             README.md
@@ -32,6 +32,6 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: ValheimNavigation-0.2.2-r2modman
+          name: ValheimNavigation-0.2.3-r2modman
           path: dist/*.zip
           if-no-files-found: error

@@ -27,3 +27,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Equal vertical padding and explicit button/row heights; adaptive pin list pagination.
 - Compact bottom hints aligned with scale, dark switch tracks, larger selected pin controls.
 - Opaque decorative frame around map; no texture or projection changes.
+
+## 0.2.3 (experimental)
+
+- Promote native large-map subtree above farm statistics, keeping map tools above it; release sorting and input on close or fallback.
+- Migrate map chrome and editor to shared Core 0.2.1 components. Keep compass/HUD geometry unchanged.
+- Require ValheimModCore 0.2.1. No FarmChunk or server changes.

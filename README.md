@@ -1,10 +1,10 @@
-# ValheimNavigation 0.2.2 — experimental
+# ValheimNavigation 0.2.3 — experimental
 
-Client-only navigation mod using ValheimModCore 0.1.2. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
+Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
 ## Testing
 
-Install BepInEx and ValheimModCore 0.1.2, then the navigation DLL in BepInEx/plugins. Disable NavCompass to avoid duplicate HUDs. Keep MapCoordinatesDisplay until the map milestone. FarmChunkClient can remain installed; adjust the top offset to avoid its HUD.
+Install BepInEx and ValheimModCore 0.2.1, then the navigation DLL in BepInEx/plugins. Disable NavCompass to avoid duplicate HUDs. Keep MapCoordinatesDisplay until the map milestone. FarmChunkClient can remain installed; adjust the top offset to avoid its HUD.
 
 Open Escape → Mod settings → ValheimNavigation. Default compass enabled, selected pins, 120-degree view, 2 km range, name and distance labels, distant fade, crossed-out pins hidden. Both shortcuts are unassigned to avoid conflicts.
 
@@ -16,7 +16,7 @@ Runtime checklist: compass north seam, camera/player heading, map selection and 
 
 ## Build
 
-.NET SDK 8, sibling checkout of ValheimModCore at a6dde6456e4517f2b9c47b2a8f6799f78fe9fe92 (public Core 0.1.2 source). CI builds against the same reference assemblies as FarmChunkClient. Run tests/NavigationTests, restore/build src/ValheimNavigation.csproj and run package_mod.py. The package contains only the navigation DLL; dependencies are separate.
+.NET SDK 8, sibling checkout of ValheimModCore at 7da3eec3c038f7e6332f8f7e0ba35b85ec2a7f5c (public Core 0.2.1 source). CI builds against the same reference assemblies as FarmChunkClient. Run tests/NavigationTests, restore/build src/ValheimNavigation.csproj and run package_mod.py. The package contains only the navigation DLL; dependencies are separate.
 
 See docs/ROADMAP.md. MIT; original implementation, no third-party mod code or assets copied. Vanilla pin sprites are referenced at runtime.
 
@@ -33,3 +33,7 @@ Vanilla control discovery is cached per map opening. The public and shared switc
 ## 0.2.2 — map layout polish
 
 Opaque map panels (independent of global HUD opacity), grouped four-row map information, 12-unit symmetric padding and explicit layout heights, compact content-sized keyboard hints on the scale baseline, dark high-contrast switches, larger standard pin selector with solid gold selected state, and an opaque multi-line perimeter frame. Biome behavior, map projection and vanilla map data are unchanged. Test actual rendering at different Core/map scales and languages.
+
+## 0.2.3 — map layering and shared components
+
+The enhanced large map promotes the native large-map subtree (texture and pins) above Core windows, with Navigation controls one order higher and the Core settings menu still above both. No transforms, fog, map projection or global HUD sorting are changed. While the enhanced map is open, lower Core canvases cannot receive pointer input. On close, disable, settings opening or failure, original native sorting is restored and Core input is released. Requires a native ScreenSpaceOverlay map hierarchy; unsupported layouts fall back to vanilla. Map components now use Core 0.2.1 PanelStack, FlatRow, FitLabel, StyledButton, IconButton, CopyButton, Chip, Switch, FittedLabel, Frame and TextInput. Compass rendering and FarmChunkClient are unchanged. Verify Unity rendering, native map pin/input behavior, settings and repeated open/close in-game. No new map functionality or server changes.
