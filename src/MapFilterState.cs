@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ValheimNavigation
 {
-    // Only the explicit category buttons change the enhanced map's selection.
+    // Explicit category buttons and successful new-pin saves change the selection.
     // Native map opening/selection may change the live array independently.
     internal sealed class MapFilterState
     {
@@ -18,6 +18,11 @@ namespace ValheimNavigation
         {
             if(!desired.TryGetValue(type,out bool value))return false;
             desired[type]=!value;return true;
+        }
+        internal bool EnableAfterCreate(int type,bool created)
+        {
+            if(!created||!desired.TryGetValue(type,out bool value)||value)return false;
+            desired[type]=true;return true;
         }
         internal bool Visible(int type,bool fallback)=>desired.TryGetValue(type,out bool value)?value:fallback;
         internal bool Apply(bool[] native)

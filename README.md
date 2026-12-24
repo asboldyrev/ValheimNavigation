@@ -1,4 +1,4 @@
-# ValheimNavigation 0.2.4 — experimental
+# ValheimNavigation 0.2.5 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -41,3 +41,7 @@ The enhanced large map promotes the native large-map subtree (texture and pins) 
 ## 0.2.4 — category selection and world reticle
 
 The enhanced map remembers explicit category toggles within the current world/character session, including all-hidden state. Native auto-enabling a type does not change the selection; reconcile managed flags before native pin drawing when the hook exists, and during map rendering. Unknown/third-party categories are untouched. Disabling the enhanced map or leaving the session resets this local selection; no saved-map format changes. Suppress native crosshair, bow reticle, hover text and piece-health HUD via scoped CanvasGroup alpha while the enhanced map is visible, restoring original alpha on close/fallback. F5–F7 and other registered hotkeys remain functional. The mouse pointer and other HUD panels are not changed. CI tests category state; Unity visuals and native filter rendering require in-game checks.
+
+## 0.2.5 — reveal category on new pin save
+
+Selecting a pin type, opening the new-pin editor, changing the draft type or cancelling does not enable its category. After successful native creation, the final saved pin type is enabled in the enhanced map's session filter state and the native filter array is reconciled. This reveals all pins in that category without changing other categories. Existing-pin edits and vanilla-map behavior are unchanged. The 0.2.4 filter persistence and world HUD fixes are retained. Automated tests cover the filter transition; actual pin creation and cancellation require in-game validation.

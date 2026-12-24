@@ -44,6 +44,16 @@ static class Program
         Check(!filters.Apply(native)&&!native[7],"unmanaged category untouched");
         filters.Toggle(1);filters.Apply(native);
         Check(!native[1]&&!native[3],"all managed categories may be hidden");
+        // Opening, choosing a draft type, cancellation or failed creation
+        // must not commit visibility. Only a successful creation enables it.
+        Check(!filters.EnableAfterCreate(3,false)&&!filters.Visible(3,true),"cancel or failed creation leaves category hidden");
+        Check(!filters.EnableAfterCreate(7,true),"unmanaged category not modified");
+        Check(filters.EnableAfterCreate(3,true),"successful save enables final type");
+        Check(filters.Apply(native)&&native[3]&&!native[1]&&!native[0],"only saved category enabled");
+        Check(!filters.EnableAfterCreate(3,true)&&native[3],"saving again does not toggle off");
+        native[3]=false;filters.Apply(native);
+        Check(native[3]&&!native[1],"saved visibility survives reopen");
+        Check(filters.Toggle(3)&&filters.Apply(native)&&!native[3],"manual hiding still works after save");
         filters.Reset();native[3]=true;filters.Capture(native,new[]{3});
         Check(filters.Visible(3,false),"new session adopts native state");
         Console.WriteLine("Navigation tests passed.");

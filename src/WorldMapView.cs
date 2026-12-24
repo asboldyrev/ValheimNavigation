@@ -319,7 +319,18 @@ namespace ValheimNavigation
             {
                 Minimap.PinData pin=target;
                 string name=(draft??"").Replace("<","").Replace(">","").Trim();
-                if(newPin)pin=MapBridge.Create(position,type,name,done);
+                if(newPin)
+                {
+                    pin=MapBridge.Create(position,type,name,done);
+                    // Commit visibility only after native creation succeeds,
+                    // using the final saved type, not the initial selection.
+                    if(pin!=null)
+                    {
+                        categoryState.EnableAfterCreate((int)pin.m_type,true);
+                        MapBridge.ApplyFilters(categoryState);
+                        filterKey="";dirty=true;
+                    }
+                }
                 else if(MapBridge.OwnEditable(pin)&&MapBridge.CanEdit&&!MapBridge.Edit(pin,type,name,done))return;
                 if(pin==null)return;
                 string key=GamePins.Key(pin);

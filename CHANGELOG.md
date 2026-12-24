@@ -39,3 +39,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Preserve explicit category visibility across map close/reopen and native selection changes within a session, including all categories hidden.
 - Suppress world aiming HUD and object hover text while enhanced map is open; restore original alpha on close/fallback.
 - Keep existing hotkeys, compass, chunk HUD, farm panel and server behavior unchanged.
+
+## 0.2.5 (experimental)
+
+- Automatically enable a new pin's final category only after successful creation in the enhanced map editor.
+- Selecting a type, opening the editor, cancellation or failed creation leaves filters unchanged. Existing-pin editing is unchanged.
+- Retain 0.2.4 category persistence and world reticle suppression.
