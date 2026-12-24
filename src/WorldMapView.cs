@@ -26,6 +26,10 @@ namespace ValheimNavigation
         private readonly MapPinScale pinScale;
         private readonly MapPinColors pinColors;
         private readonly MapMeasureView measure=new MapMeasureView();
+        private readonly MapGoalView goalView=new MapGoalView();
+        private Button goalButton,goalCenter,goalClear;
+        private bool goalWarned;
+        private string goalUiKey="";
         private Button measureButton;
         private TextMeshProUGUI measureStatus;
         private bool measureWarned;
@@ -89,7 +93,7 @@ namespace ValheimNavigation
         private float factor;
         private const int PageSize=6;
         private const int PanelPad=UiLayout.PanelPadding, PanelGap=UiLayout.PanelGap;
-        private const float InfoWidth=332, InfoHeight=186, ControlsWidth=310, ScaleWidth=178, Inset=12;
+        private const float InfoWidth=332, InfoHeight=222, ControlsWidth=310, ScaleWidth=178, Inset=12;
         private float hintsHeight,scaleX;
         private static float ControlsHeight=>UiLayout.StackHeight(new float[]{34,34,34,30,30,30});
         private float StackHeight(int count,float rowHeight)=>UiLayout.StackHeight(count,rowHeight);
@@ -104,7 +108,7 @@ namespace ValheimNavigation
         private bool Active=>!broken&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy&&GamePins.Large&&config.EnhancedMap.Value&&!ModCore.SettingsOpen;
         internal bool BlockPointer()
         {
-            return Active&&(measure.Active||OverControls());
+            return Active&&(measure.Active||goalView.BlocksClicks||OverControls());
         }
         private bool OverControls()
         {
@@ -116,7 +120,7 @@ namespace ValheimNavigation
         {
             try
             {
-                if(!Active||editing||toolMode!=0||measure.Active||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
+                if(!Active||editing||toolMode!=0||measure.Active||goalView.BlocksClicks||!MapBridge.CanEdit||!MapBridge.IsStandard(MapBridge.SelectedType))return false;
                 if(!MapBridge.TryCursor(out var point))return false;
                 // Do not change the vanilla click / check behavior of existing pins.
                 if(GamePins.UnderCursor(GamePins.ReadAll())!=null)return false;
@@ -163,7 +167,7 @@ namespace ValheimNavigation
         private void Border()=>U.Frame(canvas.Root,"Map frame",area);
         private void BuildFrame()
         {
-            Ui.Clear(canvas.Root);measure.ForgetView();blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -178,6 +182,12 @@ namespace ValheimNavigation
             var cursor=InfoRow("Cursor coordinates",w);
             cursorText=Text(cursor,"",TextRole.Data,Tone.Ink,26);FitInfo(cursorText);
             U.CopyButton(cursor,()=>{if(lastCursor.HasValue)CopyCursor(lastCursor.Value);});
+            var goals=U.Row(coordinates,"Temporary goal controls",4);Ui.Size(goals,h:30,flexH:0);
+            goalButton=Button(goals,L("Goal","Цель","Ziel"),()=>{if(Active&&!editing&&toolMode==0&&config.Goal.Ready){StopMeasure();goalView.TogglePick();UpdateGoalButtons();}});
+            goalCenter=Button(goals,L("To goal","К цели","Zum Ziel"),()=>{if(config.Goal.Active){goalView.CancelPick();MapBridge.Center(config.Goal.Point);}});
+            Ui.Size((RectTransform)goalCenter.transform,w:85,flexW:0);
+            goalClear=Button(goals,"×",()=>{config.Goal.Clear();CancelGoalPick();});
+            Ui.Size((RectTransform)goalClear.transform,w:32,flexW:0);UpdateGoalButtons();
             float cw=ControlsWidth;
             controls=Panel("Map controls",area.xMax-cw-Inset,area.y+Inset,cw,ControlsHeight);
             publicSwitch=U.Switch(controls,L("Visible to other players","Виден другим игрокам","Für andere sichtbar"),()=>ToggleGame(chrome.Public));
@@ -189,7 +199,7 @@ namespace ValheimNavigation
             iconSlider=BuildPinScaleSlider(controls,L("Pins","Иконки","Symbole"),config.MapIconScale,out iconPercentText);
             nameSlider=BuildPinScaleSlider(controls,L("Names","Названия","Namen"),config.MapNameScale,out namePercentText);
             var measureRow=U.Row(controls,"Measure distance",4);Ui.Size(measureRow,h:30,flexH:0);
-            measureButton=Button(measureRow,L("Ruler","Линейка","Lineal"),()=>{if(Active&&!editing&&toolMode==0){measure.Toggle();UpdateMeasureButton();}});
+            measureButton=Button(measureRow,L("Ruler","Линейка","Lineal"),()=>{if(Active&&!editing&&toolMode==0){CancelGoalPick();measure.Toggle();UpdateMeasureButton();}});
             Ui.Size((RectTransform)measureButton.transform,w:100,flexW:0);
             measureStatus=Text(measureRow,"",TextRole.Caption,Tone.Ink,30);U.FitLabel(measureStatus);
             UpdateMeasureButton();
@@ -203,6 +213,35 @@ namespace ValheimNavigation
             Ui.Stretch(scaleText.rectTransform,108,0,7,0);scaleText.overflowMode=TextOverflowModes.Overflow;
             filterKey=listKey="";dirty=true;
             if(editing)BuildEditor();else if(toolMode!=0)BuildTool();
+        }
+        internal void CancelGoalPick()
+        {
+            goalView.CancelPick();UpdateGoalButtons();
+        }
+        private void UpdateGoalButtons()
+        {
+            if(goalButton==null)return;
+            string key=goalView.Picking+"|"+config.Goal.Active+"|"+config.Goal.Ready;
+            if(key==goalUiKey)return;goalUiKey=key;
+            U.ApplyAppearance(goalButton,goalView.Picking?ButtonAppearance.Selected:ButtonAppearance.Normal);
+            Ui.Set(goalButton.GetComponentInChildren<TextMeshProUGUI>(),goalView.Picking?L("Cancel","Отмена","Abbrechen"):
+                config.Goal.Active?L("New goal","Новая цель","Neues Ziel"):L("Goal","Цель","Ziel"));
+            goalButton.interactable=config.Goal.Ready;
+            goalCenter.interactable=config.Goal.Active&&MapBridge.CanCenter;goalClear.interactable=config.Goal.Active;
+        }
+        private void TickGoal(bool overControls,Vector3 player)
+        {
+            try
+            {
+                goalView.Poll(overControls,config.Goal);
+                goalView.Render(U,canvas.Root,area,factor,config.Goal,player);
+                UpdateGoalButtons();
+            }
+            catch(Exception e)
+            {
+                goalView.Hide();UpdateGoalButtons();
+                if(!goalWarned){goalWarned=true;warn("Temporary goal overlay: "+e);}
+            }
         }
         private void UpdateMeasureButton()
         {
@@ -353,7 +392,7 @@ namespace ValheimNavigation
         private void OpenTool(int mode)
         {
             if(!Active||editing||toolMode!=0||!MapBridge.CanCenter)return;
-            StopMeasure();toolMode=mode;toolDraft="";searchPage=0;BuildTool();
+            StopMeasure();CancelGoalPick();toolMode=mode;toolDraft="";searchPage=0;BuildTool();
             if(toolInput!=null)toolInput.ActivateInputField();
         }
         private void CloseTool()
@@ -391,16 +430,24 @@ namespace ValheimNavigation
                 toolStatus=Text(toolDialog,"",TextRole.Caption,Tone.Warning,30);
                 var actions=U.Row(toolDialog,"Actions",PanelGap);Ui.Size(actions,h:30,flexH:0);
                 Button(actions,L("Go","Перейти","Los"),JumpCoordinates);
+                var setGoal=Button(actions,L("Set goal","Назначить цель","Ziel setzen"),()=>JumpCoordinates(true));
+                setGoal.interactable=config.Goal.Ready;
                 Button(actions,L("Cancel","Отмена","Abbrechen"),CloseTool);
                 toolInput.onSubmit.AddListener(_=>JumpCoordinates());
             }
         }
-        private void JumpCoordinates()
+        private void JumpCoordinates()=>JumpCoordinates(false);
+        private void JumpCoordinates(bool setGoal)
         {
             if(!Active||toolMode!=2)return;
             if(!MapSearchMath.TryCoordinates(toolDraft,out float x,out float z))
             {Ui.Set(toolStatus,L("Enter X and Z, e.g. -1234, 5678","Введите X и Z, например -1234, 5678","X und Z eingeben, z. B. -1234, 5678"));return;}
-            try{MapBridge.Center(new Vector3(x,0,z));CloseTool();}
+            try
+            {
+                var point=new Vector3(x,0,z);
+                if(setGoal&&!config.Goal.Set(point))return;
+                MapBridge.Center(point);CloseTool();
+            }
             catch(Exception e){warn("Coordinate navigation: "+e);Ui.Set(toolStatus,L("Cannot center map","Не удалось переместить карту","Karte kann nicht zentriert werden"));}
         }
         private void ShowResult(Minimap.PinData pin)
@@ -440,7 +487,7 @@ namespace ValheimNavigation
         private void OpenEditor(Minimap.PinData pin,Vector3 point)
         {
             if(editing||toolMode!=0)return;
-            StopMeasure();target=pin;newPin=pin==null;editing=true;position=point;
+            StopMeasure();CancelGoalPick();target=pin;newPin=pin==null;editing=true;position=point;
             type=pin==null?MapBridge.SelectedType:pin.m_type;
             draft=pin?.m_name??"";originalKey=pin==null?"":GamePins.Key(pin);
             tracked=pin!=null&&store.Contains(originalKey);done=pin!=null&&pin.m_checked;
@@ -589,6 +636,7 @@ namespace ValheimNavigation
                 if(dirty||listKey!=lk){BuildList();listKey=lk;dirty=false;}
                 RefreshSearch(lk+"|"+ModCore.Revision);
                 TickMeasure(OverControls());
+                TickGoal(OverControls(),player);
                 if(scrim!=null)scrim.SetAsLastSibling();
                 if(editor!=null)editor.SetAsLastSibling();
                 if(toolDialog!=null)toolDialog.SetAsLastSibling();
@@ -600,7 +648,7 @@ namespace ValheimNavigation
         {
             if(editing)CloseEditor();
             if(toolMode!=0)CloseTool();
-            StopMeasure();
+            StopMeasure();goalView.Hide();UpdateGoalButtons();
             lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();pinColors.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }

@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.3.2")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.3.3")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -21,6 +21,7 @@ namespace ValheimNavigation
         private ModRegistration registration;
         private TrackingStore store;
         internal PinColorStore Colors { get; private set; }
+        internal readonly TemporaryGoal<Vector3> Goal=new TemporaryGoal<Vector3>();
         private CompassView compass;
         private PinPicker picker;
         private WorldMapView worldMap;
@@ -54,6 +55,7 @@ namespace ValheimNavigation
             Mode=Config.Bind("Compass","Pin mode",PinMode.Selected);
             var toggle=Config.Bind("Keys","Toggle compass",new KeyboardShortcut(KeyCode.None));
             var track=Config.Bind("Keys","Track pin under cursor",new KeyboardShortcut(KeyCode.None));
+            var clearGoal=Config.Bind("Keys","Clear temporary goal",new KeyboardShortcut(KeyCode.None));
             store=new TrackingStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","tracking"),m=>Logger.LogWarning(m));
             Colors=new PinColorStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","colors"),m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
@@ -85,7 +87,8 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
-            Logger.LogInfo("ValheimNavigation 0.3.2 initialized. Saved pin reader: "+GamePins.Available);
+            s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
+            Logger.LogInfo("ValheimNavigation 0.3.3 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -112,12 +115,12 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);pins=ReadPins();
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 bool map=GamePins.Large;

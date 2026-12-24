@@ -19,7 +19,7 @@ namespace ValheimNavigation
         private string revision;
         private float width,markerWidth,iconSize,nameSize,distanceSize,nameHeight,distanceHeight;
         private sealed class Tick {internal RectTransform Root;internal int Angle;}
-        private sealed class Marker {internal RectTransform Root;internal Image Icon;internal TextMeshProUGUI Name,Distance;}
+        private sealed class Marker {internal RectTransform Root;internal Image Icon;internal TextMeshProUGUI Name,Distance,GoalSymbol;}
         internal CompassView(NavigationPlugin config){this.config=config;}
         internal void Hide()=>canvas?.Visible(false);
         private void Build(float w)
@@ -56,6 +56,8 @@ namespace ValheimNavigation
                 Ui.Place(r,new Vector2(.5f,1),new Vector2(.5f,1),0,-66,markerWidth,iconSize+nameHeight+distanceHeight+4);
                 var icon=Ui.Node(r,"Vanilla icon");Ui.Place(icon,new Vector2(.5f,1),new Vector2(.5f,1),0,0,iconSize,iconSize);
                 var img=icon.gameObject.AddComponent<Image>();img.raycastTarget=false;img.preserveAspect=true;
+                var symbol=u.Text(icon,"◆",TextRole.Title,Tone.Accent,TextAlignmentOptions.Center,false,true);
+                Ui.Stretch(symbol.rectTransform);symbol.fontSize=iconSize;symbol.raycastTarget=false;symbol.overflowMode=TextOverflowModes.Overflow;symbol.gameObject.SetActive(false);
                 var n=u.Text(r,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,false,true);
                 n.fontSize=nameSize;n.margin=Vector4.zero;
                 n.enableAutoSizing=true;n.fontSizeMin=nameSize*.75f;n.fontSizeMax=nameSize;
@@ -67,7 +69,7 @@ namespace ValheimNavigation
                 // single-line height check. Give it its own full-height region.
                 d.overflowMode=TextOverflowModes.Overflow;
                 Ui.Place(d.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),0,-iconSize-nameHeight-2,markerWidth,distanceHeight);
-                markers.Add(new Marker{Root=r,Icon=img,Name=n,Distance=d});
+                markers.Add(new Marker{Root=r,Icon=img,Name=n,Distance=d,GoalSymbol=symbol});
             }
             width=w;
         }
@@ -93,6 +95,26 @@ namespace ValheimNavigation
                 Delta=NavigationMath.Delta(NavigationMath.Bearing(p.m_pos.x-pos.x,p.m_pos.z-pos.z),heading)})
                 .Where(p=>p.Distance<=config.Range.Value&&NavigationMath.Fits(p.Delta,fov)).OrderBy(p=>p.Distance);
             int used=0;var occupied=new List<float>();
+            // An explicit destination is independent of ordinary pin mode,
+            // distance cutoff, fading and overlap priority.
+            if(config.Goal.Active)
+            {
+                var goal=config.Goal.Point;
+                double distance=NavigationMath.Distance(goal.x-pos.x,goal.z-pos.z);
+                double delta=distance<.01?0:NavigationMath.Delta(NavigationMath.Bearing(goal.x-pos.x,goal.z-pos.z),heading);
+                float half=Mathf.Min(w/2,markerWidth/2);
+                float x=Mathf.Clamp((float)(GoalMath.DisplayDelta(delta,fov)/fov*w),-w/2+half,w/2-half);
+                occupied.Add(x);var m=markers[used++];
+                m.Root.gameObject.SetActive(true);m.Root.anchoredPosition=new Vector2(x,config.Degrees.Value?-66:-46);
+                m.Icon.enabled=false;m.GoalSymbol.gameObject.SetActive(true);
+                int edge=GoalMath.Edge(delta,fov);m.GoalSymbol.text=edge<0?"◀":edge>0?"▶":"◆";
+                m.GoalSymbol.color=ModCore.UI.C(Tone.Accent);
+                m.Name.gameObject.SetActive(true);m.Distance.gameObject.SetActive(true);
+                Ui.Set(m.Name,NavigationPlugin.L("Goal","Цель","Ziel"));m.Name.color=ModCore.UI.C(Tone.Accent);
+                Ui.Set(m.Distance,MapMeasureMath.Distance(distance,NavigationPlugin.L("m","м","m"),NavigationPlugin.L("km","км","km")));
+                m.Distance.color=ModCore.UI.C(Tone.Ink);
+                m.Distance.rectTransform.anchoredPosition=new Vector2(0,-iconSize-2-nameHeight);
+            }
             foreach(var p in candidates)
             {
                 if(used==markers.Count)break;
@@ -101,9 +123,11 @@ namespace ValheimNavigation
                 float half=Mathf.Min(w/2,markerWidth/2);
                 x=Mathf.Clamp(x,-w/2+half,w/2-half);
                 float separation=config.Names.Value||config.Distances.Value?markerWidth:iconSize+5;
+                if(config.Goal.Active&&Math.Abs(occupied[0]-x)<markerWidth)continue;
                 if(occupied.Any(a=>Math.Abs(a-x)<separation))continue;
                 occupied.Add(x);var m=markers[used++];
                 m.Root.gameObject.SetActive(true);m.Root.anchoredPosition=new Vector2(x,config.Degrees.Value?-66:-46);
+                m.GoalSymbol.gameObject.SetActive(false);
                 m.Icon.sprite=p.Pin.m_icon;m.Icon.enabled=m.Icon.sprite!=null;
                 float alpha=config.Fade.Value?Mathf.Lerp(1,.4f,(float)(p.Distance/config.Range.Value)):1;
                 int id=MapBridge.OwnEditable(p.Pin)?config.Colors.Get(GamePins.Key(p.Pin)):0;

@@ -1,4 +1,4 @@
-# ValheimNavigation 0.3.2 — experimental
+# ValheimNavigation 0.3.3 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -65,3 +65,7 @@ New/edit pin editor includes a default option and seven fixed colors. Applies on
 ## 0.3.2 — map ruler
 
 Toggle Ruler in the lower-right map controls. Click terrain to place A, move the cursor for a live horizontal X/Z distance, then click B to fix it. A third click starts the next measurement. Exit Ruler or close the map to clear both points; opening search/coordinates/pin editor also exits ruler. During ruler mode native pin click actions are suppressed, but normal drag/zoom is retained; clicks on controls and drags do not choose a point. The passive line and endpoint labels are projected by inverting the game's existing screen-to-world mapping and clipped to the map. No pin creation, exploration, world or server changes. The displayed distance is straight-line horizontal distance, not terrain path length. Tests cover point state, projection inversion, clipping and distance formatting; actual map input and projection require in-game testing. Existing settings and features are unchanged.
+
+## 0.3.3 — temporary destination
+
+Choose Goal in the upper-left map information panel, then click terrain once. New goal replaces the old one only on a successful click; cancel leaves it intact. To goal centers the map; × clears it. The X/Z dialog also offers Set goal. A passive golden marker and distance follow the native map projection, independent of filters. On the compass a temporary goal reserves one marker slot, has priority over ordinary overlapping pins, shows distance independently of the ordinary name/distance/range/mode settings, and displays a left/right edge arrow when outside the angular span. The master compass visibility setting is respected. The goal survives map closing, not world/character changes or disconnect, and remains until replaced/cleared (no automatic arrival removal). Optional Clear temporary goal hotkey is unassigned by default. No native pin creation, persistence, network, map reveal or movement. Ruler and goal picking are mutually exclusive. Automated tests cover scope and compass edge logic; actual visuals and click handling need runtime testing.

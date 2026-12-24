@@ -121,6 +121,18 @@ static class Program
         x0=2;y0=3;x1=2;y1=3;
         Check(MapMeasureMath.Clip(0,0,10,10,ref x0,ref y0,ref x1,ref y1)&&x0==2&&y0==3,"zero-length line");
         Check(MapMeasureMath.Distance(1250,"m","km")==1.25.ToString("0.00")+" km","kilometre precision");
+        var goal=new TemporaryGoal<int>();
+        Check(!goal.Set(1)&&!goal.Active,"no goal outside world");
+        goal.Switch("world-a/player-a");Check(goal.Set(5)&&goal.Active&&goal.Point==5,"set temporary goal");
+        goal.Switch("world-a/player-a");Check(goal.Active&&goal.Point==5,"same scope preserves goal");
+        goal.Set(9);Check(goal.Point==9,"replace goal");
+        goal.Switch("world-b/player-a");Check(!goal.Active,"world change clears goal");
+        goal.Set(2);goal.Switch("world-b/player-b");Check(!goal.Active,"character change clears goal");
+        goal.Set(3);goal.Clear();Check(!goal.Active&&goal.Ready,"explicit clear");
+        goal.Set(4);goal.Switch(null);Check(!goal.Active&&!goal.Ready,"disconnect clears goal");
+        Check(GoalMath.DisplayDelta(145,120)==60&&GoalMath.Edge(145,120)==1,"offscreen right");
+        Check(GoalMath.DisplayDelta(-145,120)==-60&&GoalMath.Edge(-145,120)==-1,"offscreen left");
+        Check(GoalMath.DisplayDelta(25,120)==25&&GoalMath.Edge(25,120)==0,"inside view");
         Console.WriteLine("Navigation tests passed.");
     }
 }

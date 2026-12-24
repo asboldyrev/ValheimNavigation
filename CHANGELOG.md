@@ -75,3 +75,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Temporary map ruler with two points, live preview, fixed result and repeat measurement.
 - Native coordinate projection and clipped passive line; suppress native pin clicks only during ruler mode.
 - Add state/projection/clipping tests. No changes to saves, compass or server.
+
+## 0.3.3 (experimental)
+
+- One session-only destination, selected on map or entered via X/Z; map marker, center and clear controls.
+- Prioritize temporary goal on compass, including offscreen direction and distance without ordinary range cutoff.
+- Keep native map saves, filters, server and previous ruler behavior unchanged. Add goal lifecycle and edge tests.
