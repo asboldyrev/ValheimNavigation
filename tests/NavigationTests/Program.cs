@@ -133,6 +133,30 @@ static class Program
         Check(GoalMath.DisplayDelta(145,120)==60&&GoalMath.Edge(145,120)==1,"offscreen right");
         Check(GoalMath.DisplayDelta(-145,120)==-60&&GoalMath.Edge(-145,120)==-1,"offscreen left");
         Check(GoalMath.DisplayDelta(25,120)==25&&GoalMath.Edge(25,120)==0,"inside view");
+        Check(LayerCatalog.TryKind("rock4_copper(Clone)",out var kind)&&kind==LayerKind.Copper,"intact copper");
+        Check(LayerCatalog.TryKind("rock4_copper_frac",out kind)&&kind==LayerKind.Copper,"fractured copper");
+        Check(LayerCatalog.TryKind("YggdrasilRoot",out kind)&&kind==LayerKind.Root,"ancient root");
+        Check(LayerCatalog.TryKind("giant_skull_frac",out kind)&&kind==LayerKind.Skull,"skull");
+        Check(!LayerCatalog.TryKind("giant_ribs",out kind)&&!LayerCatalog.TryKind("CopperOre",out kind),"exact prefab whitelist");
+        string layerDir=Path.Combine(Path.GetTempPath(),"nav-layer-tests-"+Guid.NewGuid());
+        try
+        {
+            var observed=new ObservedLayers(layerDir,m=>throw new Exception(m));
+            Check(!observed.Observe(LayerKind.Copper,1,1),"no collection without scope");
+            observed.Switch("world-a/player-a");
+            Check(observed.Observe(LayerKind.Copper,-64.1f,63.9f),"observe negative sector");
+            Check(!observed.Observe(LayerKind.Copper,-64.2f,63.8f),"deduplicate");
+            Check(observed.Observe(LayerKind.Root,-64.1f,63.9f),"separate type");
+            Check(observed.Observe(LayerKind.Skull,512,512),"distant object");
+            Check(!observed.Observe(LayerKind.Copper,float.NaN,0),"reject bad coordinates");
+            Check(System.Linq.Enumerable.Count(observed.Query(-65,63,-63,65))==2,"spatial query");
+            Check(System.Linq.Enumerable.Count(observed.Query(-1000,-1000,1000,1000))==3,"wide query");
+            observed.Switch("world-b/player-a");Check(observed.Count==0,"world isolation");
+            observed.Switch("world-a/player-b");Check(observed.Count==0,"character isolation");
+            observed.Switch("world-a/player-a");Check(observed.Count==3,"persistent observations");
+            observed.Switch(null);Check(!observed.Ready&&observed.Count==0,"disconnect");
+        }
+        finally{if(Directory.Exists(layerDir))Directory.Delete(layerDir,true);}
         Console.WriteLine("Navigation tests passed.");
     }
 }

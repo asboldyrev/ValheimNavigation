@@ -81,3 +81,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - One session-only destination, selected on map or entered via X/Z; map marker, center and clear controls.
 - Prioritize temporary goal on compass, including offscreen direction and distance without ordinary range cutoff.
 - Keep native map saves, filters, server and previous ruler behavior unchanged. Add goal lifecycle and edge tests.
+
+## 0.4.0 (experimental)
+
+- Optional observed resource layers: copper deposits, ancient roots and giant skulls.
+- Local world/character-scoped storage, spatial index, bounded scanning and grouped map overlay; default off and explored-only.
+- Explicit all-observed mode, independent layer toggles; no changes to native pins, fog or server. Last-known points are retained until future confirmed removal support.

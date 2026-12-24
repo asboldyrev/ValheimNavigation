@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.3.3")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.4.0")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -21,6 +21,13 @@ namespace ValheimNavigation
         private ModRegistration registration;
         private TrackingStore store;
         internal PinColorStore Colors { get; private set; }
+        internal ObservedLayers Layers { get; private set; }
+        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved;
+        internal ConfigEntry<bool>[] LayerKinds;
+        private LayerObserver layerObserver;
+        private string layerScope;
+        internal int LayerMask=>LayerKinds==null?0:Enumerable.Range(0,LayerKinds.Length).Where(i=>LayerKinds[i].Value).Aggregate(0,(mask,i)=>mask|(1<<i));
+        internal bool LayerApiAvailable=>layerObserver!=null&&layerObserver.Available;
         internal readonly TemporaryGoal<Vector3> Goal=new TemporaryGoal<Vector3>();
         private CompassView compass;
         private PinPicker picker;
@@ -58,6 +65,11 @@ namespace ValheimNavigation
             var clearGoal=Config.Bind("Keys","Clear temporary goal",new KeyboardShortcut(KeyCode.None));
             store=new TrackingStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","tracking"),m=>Logger.LogWarning(m));
             Colors=new PinColorStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","colors"),m=>Logger.LogWarning(m));
+            LayersEnabled=Config.Bind("Layers","Enabled",false,"Collect and show locally observed resources.");
+            LayerAllObserved=Config.Bind("Layers","Include unexplored",false,"Explicit opt-in: include observed objects behind map fog.");
+            LayerKinds=new[]{Config.Bind("Layers","Copper",true),Config.Bind("Layers","Ancient roots",true),Config.Bind("Layers","Giant skulls",true)};
+            Layers=new ObservedLayers(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","layers"),m=>Logger.LogWarning(m));
+            layerObserver=new LayerObserver(m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
             worldMap=new WorldMapView(this,store,m=>Logger.LogWarning(m));
             registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
@@ -84,11 +96,15 @@ namespace ValheimNavigation
             s.AddSlider(MapIconScale,()=>L("Map pin icon size","Размер иконок карты","Größe der Kartensymbole"),PinScaleMath.Min,PinScaleMath.Max,v=>v+"%");
             s.AddSlider(MapNameScale,()=>L("Map pin name size","Размер названий меток карты","Größe der Kartenbeschriftungen"),PinScaleMath.Min,PinScaleMath.Max,v=>v+"%");
             s.AddToggle(MapPicker,()=>L("Map tracking panel","Панель целей на карте","Zielliste auf Karte"));
+            s=registration.AddSection(()=>L("Observed map layers","Слои карты","Beobachtete Kartenebenen"));
+            s.AddToggle(LayersEnabled,()=>L("Collect and show resources","Собирать и показывать ресурсы","Ressourcen erfassen und anzeigen"));
+            s.AddToggle(LayerAllObserved,()=>L("Include unexplored areas","Включая за туманом войны","Auch unerforschte Gebiete"));
+            for(int i=0;i<LayerKinds.Length;i++){var kind=(LayerKind)i;s.AddToggle(LayerKinds[i],()=>MapLayersView.Name(kind));}
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 0.3.3 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.4.0 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -115,14 +131,15 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){layerScope=scope;Layers.Switch(scope);layerObserver.Reset();}pins=ReadPins();
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
+                layerObserver.Tick(Layers,player.transform.position,LayersEnabled.Value,LayerAllObserved.Value);
                 bool map=GamePins.Large;
                 if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)
                 {
@@ -147,6 +164,6 @@ namespace ValheimNavigation
                 if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
             }
         }
-        private void OnDestroy(){store?.Flush();Colors?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+        private void OnDestroy(){store?.Flush();Colors?.Flush();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
     }
 }

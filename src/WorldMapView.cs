@@ -27,6 +27,13 @@ namespace ValheimNavigation
         private readonly MapPinColors pinColors;
         private readonly MapMeasureView measure=new MapMeasureView();
         private readonly MapGoalView goalView=new MapGoalView();
+        private readonly MapLayersView layersView=new MapLayersView();
+        private RectTransform layersPanel;
+        private Button layersButton,layersMaster;
+        private TextMeshProUGUI layersStatus;
+        private bool layersOpen,layerWarned;
+        private string layersKey="";
+        private static float LayersHeight=>UiLayout.StackHeight(new float[]{30,30,30,30,24});
         private Button goalButton,goalCenter,goalClear;
         private bool goalWarned;
         private string goalUiKey="";
@@ -93,7 +100,7 @@ namespace ValheimNavigation
         private float factor;
         private const int PageSize=6;
         private const int PanelPad=UiLayout.PanelPadding, PanelGap=UiLayout.PanelGap;
-        private const float InfoWidth=332, InfoHeight=222, ControlsWidth=310, ScaleWidth=178, Inset=12;
+        private const float InfoWidth=332, InfoHeight=258, ControlsWidth=310, ScaleWidth=178, Inset=12;
         private float hintsHeight,scaleX;
         private static float ControlsHeight=>UiLayout.StackHeight(new float[]{34,34,34,30,30,30});
         private float StackHeight(int count,float rowHeight)=>UiLayout.StackHeight(count,rowHeight);
@@ -167,7 +174,7 @@ namespace ValheimNavigation
         private void Border()=>U.Frame(canvas.Root,"Map frame",area);
         private void BuildFrame()
         {
-            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();goalUiKey="";blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();layersPanel=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -188,6 +195,10 @@ namespace ValheimNavigation
             Ui.Size((RectTransform)goalCenter.transform,w:85,flexW:0);
             goalClear=Button(goals,"×",()=>{config.Goal.Clear();CancelGoalPick();});
             Ui.Size((RectTransform)goalClear.transform,w:32,flexW:0);UpdateGoalButtons();
+            var layerRow=U.Row(coordinates,"Map layers",4);Ui.Size(layerRow,h:30,flexH:0);
+            layersButton=Button(layerRow,L("Layers","Слои карты","Ebenen"),()=>{layersOpen=!layersOpen;if(layersOpen)expanded=false;dirty=true;layersKey="";});
+            layersMaster=Button(layerRow,L("Off","Выкл.","Aus"),()=>{config.LayersEnabled.Value=!config.LayersEnabled.Value;if(config.LayersEnabled.Value){layersOpen=true;expanded=false;}dirty=true;layersKey="";});
+            Ui.Size((RectTransform)layersMaster.transform,w:90,flexW:0);
             float cw=ControlsWidth;
             controls=Panel("Map controls",area.xMax-cw-Inset,area.y+Inset,cw,ControlsHeight);
             publicSwitch=U.Switch(controls,L("Visible to other players","Виден другим игрокам","Für andere sichtbar"),()=>ToggleGame(chrome.Public));
@@ -213,6 +224,54 @@ namespace ValheimNavigation
             Ui.Stretch(scaleText.rectTransform,108,0,7,0);scaleText.overflowMode=TextOverflowModes.Overflow;
             filterKey=listKey="";dirty=true;
             if(editing)BuildEditor();else if(toolMode!=0)BuildTool();
+        }
+        private void UpdateLayers()
+        {
+            try
+            {
+                bool enabled=config.LayersEnabled.Value;
+                string key=layersOpen+"|"+enabled+"|"+config.LayerAllObserved.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready;
+                if(layersKey!=key)
+                {
+                    layersKey=key;Remove(ref layersPanel);layersStatus=null;
+                    U.ApplyAppearance(layersButton,layersOpen?ButtonAppearance.Selected:ButtonAppearance.Normal);
+                    Ui.Set(layersButton.GetComponentInChildren<TextMeshProUGUI>(),(layersOpen?"− ":"+ ")+L("Map layers","Слои карты","Kartenebenen"));
+                    U.ApplyAppearance(layersMaster,enabled?ButtonAppearance.Selected:ButtonAppearance.Normal);
+                    Ui.Set(layersMaster.GetComponentInChildren<TextMeshProUGUI>(),enabled?L("On","Вкл.","An"):L("Off","Выкл.","Aus"));
+                    layersMaster.interactable=config.LayerApiAvailable&&config.Layers.Ready;
+                    if(layersOpen)
+                    {
+                        layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-LayersHeight,InfoWidth,LayersHeight);
+                        foreach(var kind in LayerCatalog.Kinds)
+                        {
+                            var setting=config.LayerKinds[(int)kind];
+                            var button=Button(layersPanel,(setting.Value?"✓ ":"○ ")+MapLayersView.Name(kind),()=>setting.Value=!setting.Value,setting.Value);
+                            button.interactable=enabled;
+                            var swatch=Ui.Node(button.transform,"Layer color");Ui.Place(swatch,new Vector2(0,.5f),new Vector2(0,.5f),9,0,12,12);
+                            var image=swatch.gameObject.AddComponent<Image>();image.color=MapLayersView.Tint(kind);image.raycastTarget=false;
+                        }
+                        Button(layersPanel,config.LayerAllObserved.Value?L("All observed","Всё обнаруженное","Alles Beobachtete"):L("Explored only","Только исследованное","Nur Erkundetes"),
+                            ()=>config.LayerAllObserved.Value=!config.LayerAllObserved.Value,config.LayerAllObserved.Value).interactable=enabled;
+                        layersStatus=Text(layersPanel,"",TextRole.Caption,Tone.Muted,24);U.FitLabel(layersStatus);
+                    }
+                }
+                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LayerMask,config.LayerAllObserved.Value);
+                else layersView.Hide();
+                if(layersStatus!=null)
+                {
+                    string status=!config.LayerApiAvailable||!config.Layers.Ready?L("Source unavailable","Источник недоступен","Quelle nicht verfügbar"):
+                        !enabled?L("Collection disabled","Сбор отключён","Erfassung aus"):
+                        !config.LayerAllObserved.Value&&!Exploration.Available?L("Exploration API unavailable","Нет данных исследования","Erkundungsdaten fehlen"):
+                        L("In view: ","В области карты: ","Im Ausschnitt: ")+layersView.VisibleObjects+
+                        (layersView.TotalGroups>layersView.VisibleGroups?" ("+layersView.VisibleGroups+"/"+layersView.TotalGroups+")":"");
+                    Ui.Set(layersStatus,status);
+                }
+            }
+            catch(Exception e)
+            {
+                layersView.Hide();
+                if(!layerWarned){layerWarned=true;warn("Observed map layers: "+e);}
+            }
         }
         internal void CancelGoalPick()
         {
@@ -358,6 +417,7 @@ namespace ValheimNavigation
         {
             Remove(ref list);
             if(!config.MapPicker.Value)return;
+            if(layersOpen&&area.height-InfoHeight-LayersHeight-3*Inset-hintsHeight-2*PanelGap<StackHeight(1,30))return;
             float w=Mathf.Min(340,area.width-24);
             var cats=new List<int>{-1};cats.AddRange(available.Where(p=>p.m_save).Select(p=>(int)p.m_type).Distinct().OrderBy(i=>i));if(available.Any(p=>!p.m_save))cats.Add(-2);
             if(!cats.Contains(category)){category=-1;page=0;}
@@ -369,7 +429,7 @@ namespace ValheimNavigation
             float h=StackHeight(expanded?3+Math.Max(1,items.Length):1,30);
             list=Panel("Map targets",area.x+Inset,area.y+Inset+hintsHeight+PanelGap+4,w,h);
             var header=U.Row(list,"Pin tools",4);Ui.Size(header,h:30,flexH:0);
-            Button(header,(expanded?"− ":"+ ")+L("Map pins","Метки карты","Kartenmarkierungen")+" · "+available.Count,()=>{expanded=!expanded;dirty=true;});
+            Button(header,(expanded?"− ":"+ ")+L("Map pins","Метки карты","Kartenmarkierungen")+" · "+available.Count,()=>{expanded=!expanded;if(expanded){layersOpen=false;layersKey="";}dirty=true;});
             var search=Button(header,L("Search","Поиск","Suche"),()=>OpenTool(1));Ui.Size((RectTransform)search.transform,w:76,flexW:0);search.interactable=MapBridge.CanCenter;
             var coords=Button(header,"X/Z",()=>OpenTool(2));Ui.Size((RectTransform)coords.transform,w:44,flexW:0);coords.interactable=MapBridge.CanCenter;
             if(!expanded)return;
@@ -637,6 +697,7 @@ namespace ValheimNavigation
                 RefreshSearch(lk+"|"+ModCore.Revision);
                 TickMeasure(OverControls());
                 TickGoal(OverControls(),player);
+                UpdateLayers();
                 if(scrim!=null)scrim.SetAsLastSibling();
                 if(editor!=null)editor.SetAsLastSibling();
                 if(toolDialog!=null)toolDialog.SetAsLastSibling();
@@ -648,7 +709,7 @@ namespace ValheimNavigation
         {
             if(editing)CloseEditor();
             if(toolMode!=0)CloseTool();
-            StopMeasure();goalView.Hide();UpdateGoalButtons();
+            StopMeasure();goalView.Hide();layersView.Hide();UpdateGoalButtons();
             lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();pinColors.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }
