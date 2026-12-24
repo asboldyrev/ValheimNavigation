@@ -26,7 +26,7 @@ namespace ValheimNavigation
         internal bool CanIcons=>IconRoot!=null;
         internal bool CanNames=>NameData!=null;
         private static RectTransform IconRect(Minimap.PinData pin)=>IconRoot?.GetValue(pin) as RectTransform;
-        private static RectTransform NameRect(Minimap.PinData pin)
+        internal static RectTransform NameRect(Minimap.PinData pin)
         {
             var data=NameData?.GetValue(pin);
             if(data==null||(data is UnityEngine.Object unityData&&unityData==null))return null;

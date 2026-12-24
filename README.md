@@ -1,4 +1,4 @@
-# ValheimNavigation 0.3.0 — experimental
+# ValheimNavigation 0.3.1 — experimental
 
 Client-only navigation mod using ValheimModCore 0.2.1. First milestone: native horizontal compass, camera or player heading, cardinal/intercardinal directions, 15-degree ticks, optional azimuth, vanilla saved pin icons, names and horizontal distances. Nearest visible targets take precedence when labels overlap; at most eight targets are displayed. No new pin types or changes to vanilla saves or networking.
 
@@ -57,3 +57,7 @@ Remove the shared session-wide scaling failure latch. Unity-destroyed label comp
 ## 0.3.0 — search and coordinate navigation
 
 The bottom-left Map pins panel now includes Search and X/Z buttons, even while collapsed (requires the map pin panel setting enabled). Search matches all available saved/farm names across categories, case-insensitive, all entered words; results are paginated. Clicking a result explicitly reveals its managed category and centers the native map. Typing/cancelling does not alter filters. The search field remains mounted while results update. X/Z accepts clipboard pairs, whitespace pairs, labeled pairs and decimal-comma values separated by a semicolon. Invalid or excessively large values are rejected. Go only centers the map, never teleports, creates pins, or reveals fog. Requires the existing native map center adapter. Both dialogs use Core input controls, and close with the map. Actual in-game centering, input and layout need runtime validation. Pin scaling and other mods are unchanged.
+
+## 0.3.1 — local pin colors
+
+New/edit pin editor includes a default option and seven fixed colors. Applies only on successful Save, to locally owned standard saved pins. Cancel leaves color unchanged. Native icon and name presentation on the enhanced large map and the Navigation compass use the color; native opacity, checked state, minimap, data and cartography are unchanged. Colors are stored separately under BepInEx/config/ValheimNavigation/colors, scoped by world and character. Rename/type changes made in the enhanced editor migrate the color. Identical pin keys share a color; edits made outside this editor can orphan the old color entry. No shared/farm pin recoloring or multiplayer synchronization. Unity rendering and visual restoration require runtime testing. Coordinates and search are unchanged.

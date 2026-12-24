@@ -106,12 +106,14 @@ namespace ValheimNavigation
                 m.Root.gameObject.SetActive(true);m.Root.anchoredPosition=new Vector2(x,config.Degrees.Value?-66:-46);
                 m.Icon.sprite=p.Pin.m_icon;m.Icon.enabled=m.Icon.sprite!=null;
                 float alpha=config.Fade.Value?Mathf.Lerp(1,.4f,(float)(p.Distance/config.Range.Value)):1;
-                var c=Color.white;c.a=alpha;m.Icon.color=c;
+                int id=MapBridge.OwnEditable(p.Pin)?config.Colors.Get(GamePins.Key(p.Pin)):0;
+                var c=PinColors.Tint(id);c.a=alpha;m.Icon.color=c;
                 m.Name.gameObject.SetActive(config.Names.Value);m.Distance.gameObject.SetActive(config.Distances.Value);
                 Ui.Set(m.Name,GamePins.Name(p.Pin));
                 m.Distance.rectTransform.anchoredPosition=new Vector2(0,-iconSize-2-(config.Names.Value?nameHeight:0));
                 Ui.Set(m.Distance,NavigationMath.FormatDistance(p.Distance,NavigationPlugin.L("m","м","m"),NavigationPlugin.L("km","км","km")));
-                var n=m.Name.color;n.a=alpha;m.Name.color=n;var d=m.Distance.color;d.a=alpha;m.Distance.color=d;
+                var n=id==0?ModCore.UI.C(Tone.Ink):PinColors.Tint(id);n.a=alpha;m.Name.color=n;
+                var d=m.Distance.color;d.a=alpha;m.Distance.color=d;
             }
             for(int i=used;i<markers.Count;i++)markers[i].Root.gameObject.SetActive(false);
         }

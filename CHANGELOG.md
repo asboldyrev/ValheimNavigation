@@ -63,3 +63,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Search saved and available farm pins by name across categories; paginated results, explicit show-and-center action.
 - Jump to X/Z coordinates from a pasted or typed pair; native map movement only.
 - Add search and coordinate parser tests; preserve previously tested scaling and filter behavior.
+
+## 0.3.1 (experimental)
+
+- Seven local pin colors plus native default, selected in the pin editor and committed only on save.
+- Tint native large-map icons and labels and Navigation compass markers; preserve alpha and restore map presentation on close.
+- Separate world/character-scoped color storage; migrate on enhanced editor rename/type change. No server, cartography or coordinate changes.

@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.3.0")]
+    [BepInPlugin(Guid,"ValheimNavigation","0.3.1")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -20,6 +20,7 @@ namespace ValheimNavigation
         internal ConfigEntry<PinMode> Mode;
         private ModRegistration registration;
         private TrackingStore store;
+        internal PinColorStore Colors { get; private set; }
         private CompassView compass;
         private PinPicker picker;
         private WorldMapView worldMap;
@@ -54,6 +55,7 @@ namespace ValheimNavigation
             var toggle=Config.Bind("Keys","Toggle compass",new KeyboardShortcut(KeyCode.None));
             var track=Config.Bind("Keys","Track pin under cursor",new KeyboardShortcut(KeyCode.None));
             store=new TrackingStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","tracking"),m=>Logger.LogWarning(m));
+            Colors=new PinColorStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","colors"),m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
             worldMap=new WorldMapView(this,store,m=>Logger.LogWarning(m));
             registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
@@ -83,7 +85,7 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
-            Logger.LogInfo("ValheimNavigation 0.3.0 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 0.3.1 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -110,12 +112,12 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);farmSource.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    store.Switch(GamePins.Scope());pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);pins=ReadPins();
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 bool map=GamePins.Large;
@@ -142,6 +144,6 @@ namespace ValheimNavigation
                 if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
             }
         }
-        private void OnDestroy(){store?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+        private void OnDestroy(){store?.Flush();Colors?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
     }
 }

@@ -24,6 +24,8 @@ namespace ValheimNavigation
         private readonly VanillaMapChrome chrome=new VanillaMapChrome();
         private readonly MapLayer mapLayer=new MapLayer();
         private readonly MapPinScale pinScale;
+        private readonly MapPinColors pinColors;
+        private int draftColor;
         private Slider iconSlider,nameSlider;
         private TextMeshProUGUI iconPercentText,namePercentText;
         private bool layerWarned;
@@ -92,7 +94,7 @@ namespace ValheimNavigation
         private static string L(string en,string ru,string de)=>NavigationPlugin.L(en,ru,de);
         private Ui U=>ModCore.UI;
         internal WorldMapView(NavigationPlugin config,TrackingStore store,Action<string> warn)
-        {this.config=config;this.store=store;this.warn=warn;pinScale=new MapPinScale(warn);hooks=new MapHooks(this,warn);}
+        {this.config=config;this.store=store;this.warn=warn;pinScale=new MapPinScale(warn);pinColors=new MapPinColors(warn);hooks=new MapHooks(this,warn);}
         internal bool TextFocused=>Active&&((editing&&nameInput!=null&&nameInput.isFocused)||(toolMode!=0&&toolInput!=null&&toolInput.isFocused));
         internal void Invalidate(){dirty=true;}
         private bool Active=>!broken&&canvas!=null&&canvas.Root.gameObject.activeInHierarchy&&GamePins.Large&&config.EnhancedMap.Value&&!ModCore.SettingsOpen;
@@ -405,11 +407,44 @@ namespace ValheimNavigation
             type=pin==null?MapBridge.SelectedType:pin.m_type;
             draft=pin?.m_name??"";originalKey=pin==null?"":GamePins.Key(pin);
             tracked=pin!=null&&store.Contains(originalKey);done=pin!=null&&pin.m_checked;
+            draftColor=pin!=null&&MapBridge.OwnEditable(pin)?config.Colors.Get(originalKey):0;
             BuildEditor();
         }
         private void CloseEditor()
         {
             editing=false;nameInput=null;target=null;Remove(ref editor);Remove(ref scrim);dirty=true;
+        }
+        private static string ColorName(int id)
+        {
+            switch(id)
+            {
+                case 1:return L("Red","Красный","Rot");
+                case 2:return L("Orange","Оранжевый","Orange");
+                case 3:return L("Yellow","Жёлтый","Gelb");
+                case 4:return L("Green","Зелёный","Grün");
+                case 5:return L("Blue","Голубой","Blau");
+                case 6:return L("Purple","Фиолетовый","Violett");
+                case 7:return L("Turquoise","Бирюзовый","Türkis");
+                default:return L("Default","Стандартный","Standard");
+            }
+        }
+        private void BuildColorPicker(Transform parent)
+        {
+            Text(parent,L("Color: ","Цвет: ","Farbe: ")+ColorName(draftColor),TextRole.Caption,Tone.Muted,24);
+            var row=U.Row(parent,"Pin colors",4);Ui.Size(row,h:30,flexH:0);
+            for(int i=0;i<PinPalette.Count;i++)
+            {
+                int id=i;
+                var button=Button(row,id==0?"—":"",()=>{draftColor=id;BuildEditor();},draftColor==id);
+                Ui.Size((RectTransform)button.transform,w:36,h:30,flexW:0,flexH:0);
+                button.interactable=config.Colors.Ready;
+                if(id!=0)
+                {
+                    var swatch=Ui.Node(button.transform,"Color");
+                    Ui.Place(swatch,new Vector2(.5f,.5f),new Vector2(.5f,.5f),0,0,20,16);
+                    var image=swatch.gameObject.AddComponent<Image>();image.color=PinColors.Tint(id);image.raycastTarget=false;
+                }
+            }
         }
         private void BuildEditor()
         {
@@ -417,7 +452,7 @@ namespace ValheimNavigation
             scrim=Ui.Node(canvas.Root,"Editor input blocker");Ui.Stretch(scrim);
             var overlay=scrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
             bool editable=newPin||MapBridge.OwnEditable(target)&&MapBridge.CanEdit;
-            float w=Mathf.Min(380,area.width-24),h=editable?2*PanelPad+28+24+36+42+20+30+30+30+7*PanelGap:2*PanelPad+28+24+28+30+30+4*PanelGap;
+            float w=Mathf.Min(380,area.width-24),h=editable?UiLayout.StackHeight(new float[]{28,24,36,42,20,24,30,30,30,30}):2*PanelPad+28+24+28+30+30+4*PanelGap;
             editor=Panel("Pin editor",area.center.x-w/2,area.center.y-h/2,w,h);
             editor.SetAsLastSibling();
             Text(editor,newPin?L("New pin","Новая метка","Neue Markierung"):editable?L("Edit pin","Редактирование метки","Markierung bearbeiten"):L("Pin information","Информация о метке","Markierungsinfo"),TextRole.Title,Tone.Accent,28);
@@ -429,6 +464,7 @@ namespace ValheimNavigation
                 foreach(var cat in MapBridge.Standard)
                     TypeButton(icons,cat,type==cat,()=>{type=cat;BuildEditor();},42,28);
                 Text(editor,Cat(type),TextRole.Caption,Tone.Muted,20);
+                BuildColorPicker(editor);
                 Button(editor,(done?"✓ ":"○ ")+L("Crossed out","Зачёркнута","Abgehakt"),()=>{done=!done;BuildEditor();},done);
             }
             else Text(editor,GamePins.Name(target),TextRole.Body,Tone.Ink,28);
@@ -460,6 +496,8 @@ namespace ValheimNavigation
                 if(pin==null)return;
                 string key=GamePins.Key(pin);
                 if(newPin)store.Set(key,tracked);else store.Replace(originalKey,key,tracked);
+                if(MapBridge.OwnEditable(pin))
+                    config.Colors.Commit(newPin?null:originalKey,key,draftColor);
                 CloseEditor();
             }
             catch(Exception e){warn("Pin editor: "+e.Message);CloseEditor();}
@@ -504,6 +542,7 @@ namespace ValheimNavigation
                 UpdateScale();
                 var all=GamePins.ReadAll();
                 pinScale.Apply(mapLayer.Root,all,config.MapIconScale.Value,config.MapNameScale.Value);
+                pinColors.Apply(mapLayer.Root,all,config.Colors);
                 UpdatePinScaleControls();
                 string fk=string.Join("|",Categories.Select(t=>all.Count(p=>p.m_type==t)+":"+CategoryVisible(t)));
                 if(filters==null||filterKey!=fk){BuildFilters(all);filterKey=fk;}
@@ -522,9 +561,9 @@ namespace ValheimNavigation
         {
             if(editing)CloseEditor();
             if(toolMode!=0)CloseTool();
-            lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
+            lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();pinColors.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }
-        public void Dispose(){Hide();ResetFilters();pinScale.Dispose();worldHud.Dispose();mapLayer.Dispose();chrome.Dispose();hooks.Dispose();canvas?.Dispose();}
+        public void Dispose(){Hide();ResetFilters();pinScale.Dispose();pinColors.Dispose();worldHud.Dispose();mapLayer.Dispose();chrome.Dispose();hooks.Dispose();canvas?.Dispose();}
     }
 }

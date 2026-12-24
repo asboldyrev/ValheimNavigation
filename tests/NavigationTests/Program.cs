@@ -85,6 +85,27 @@ static class Program
         Check(MapSearchMath.TryCoordinates("-12,5; 34,25",out x,out z)&&x==-12.5f&&z==34.25f,"decimal comma semicolon");
         Check(MapSearchMath.TryCoordinates("−12.5 34.25",out x,out z)&&x==-12.5f&&z==34.25f,"unicode minus");
         Check(!MapSearchMath.TryCoordinates("1, 2, 3",out x,out z)&&!MapSearchMath.TryCoordinates("NaN, 0",out x,out z)&&!MapSearchMath.TryCoordinates("999999, 0",out x,out z),"invalid coordinate input");
+        string colorsDir=Path.Combine(Path.GetTempPath(),"nav-color-tests-"+Guid.NewGuid());
+        try
+        {
+            var colors=new PinColorStore(colorsDir,m=>throw new Exception(m));
+            colors.Switch("world-a\nplayer-a");
+            Check(colors.Ready&&!colors.Any&&colors.Get(key)==0,"default color");
+            colors.Set(key,4);Check(colors.Any&&colors.Get(key)==4,"set color");
+            colors.Set(key,99);Check(colors.Get(key)==4,"invalid palette id ignored");
+            colors.Switch("world-b\nplayer-a");Check(colors.Get(key)==0,"color world isolation");
+            colors.Switch("world-a\nplayer-b");Check(colors.Get(key)==0,"color player isolation");
+            colors.Switch("world-a\nplayer-a");Check(colors.Get(key)==4,"persist color");
+            string renamed=NavigationMath.PinKey(1,2,4,"renamed");
+            colors.Commit(key,renamed,4);Check(colors.Get(key)==0&&colors.Get(renamed)==4,"move color on edit");
+            var reload=new PinColorStore(colorsDir,m=>throw new Exception(m));reload.Switch("world-a\nplayer-a");
+            Check(reload.Get(renamed)==4,"renamed color persisted");
+            reload.Set(renamed,0);Check(!reload.Any,"reset native color");
+            colors.Switch(null);Check(!colors.Ready&&!colors.Any,"disconnect clears memory");
+            colors.Switch("world-a\nplayer-a");Check(colors.Get(renamed)==0,"reset persisted");
+            Check(PinPalette.Count==8&&PinPalette.Valid(7)&&!PinPalette.Valid(8),"stable palette");
+        }
+        finally{if(Directory.Exists(colorsDir))Directory.Delete(colorsDir,true);}
         Console.WriteLine("Navigation tests passed.");
     }
 }
