@@ -111,9 +111,9 @@ static class Program
         measure.Pick(2);Check(measure.Count==2&&measure.A==1&&measure.B==2,"second point");
         measure.Pick(3);Check(measure.Count==1&&measure.A==3,"third click starts next measurement");
         measure.Reset();Check(measure.Count==0,"clear measurement");
-        Check(MapMeasureMath.Inverse(6,-8,2,0,0,-4,out double u,out double v)&&u==3&&v==2,"inverse native projection with negative Z");
-        Check(MapMeasureMath.Inverse(5,7,1,1,2,-1,out u,out v)&&u==6&&v==-1,"inverse non-axis-aligned basis");
-        Check(!MapMeasureMath.Inverse(1,1,1,1,2,2,out u,out v),"singular projection");
+        Check(MapMeasureMath.Inverse(6,-8,2,0,0,-4,out double projectedU,out double projectedV)&&projectedU==3&&projectedV==2,"inverse native projection with negative Z");
+        Check(MapMeasureMath.Inverse(4,7,1,1,2,-1,out projectedU,out projectedV)&&projectedU==6&&projectedV==-1,"inverse non-axis-aligned basis");
+        Check(!MapMeasureMath.Inverse(1,1,1,1,2,2,out projectedU,out projectedV),"singular projection");
         double x0=-5,y0=5,x1=15,y1=5;
         Check(MapMeasureMath.Clip(0,0,10,10,ref x0,ref y0,ref x1,ref y1)&&x0==0&&x1==10&&y0==5&&y1==5,"clip line crossing map");
         x0=-5;y0=-1;x1=15;y1=-1;

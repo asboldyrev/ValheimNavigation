@@ -95,7 +95,7 @@ namespace ValheimNavigation
                 return origin+new Vector2((float)x*step,(float)y*step);
             }
             var pa=Project(a);var pb=end?Project(b):pa;
-            if(float.IsNaN(pa.x)||float.IsNaN(pb.x)||float.IsInfinity(pa.x)||float.IsInfinity(pa.y)||float.IsInfinity(pb.x)||float.IsInfinity(pb.y))
+            if(float.IsNaN(pa.x)||float.IsNaN(pa.y)||float.IsNaN(pb.x)||float.IsNaN(pb.y)||float.IsInfinity(pa.x)||float.IsInfinity(pa.y)||float.IsInfinity(pb.x)||float.IsInfinity(pb.y))
             {Hide();return status;}
             var bounds=Rect.MinMaxRect(area.xMin+14,area.yMin+14,area.xMax-14,area.yMax-14);
             root.gameObject.SetActive(true);PlaceMarker(aMarker,pa,bounds);
