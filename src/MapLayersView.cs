@@ -59,6 +59,19 @@ namespace ValheimNavigation
                 d.Category==LayerCategory.Spawner?Minimap.PinType.Icon0:Minimap.PinType.Icon3;
             return MapBridge.Icon(type);
         }
+        internal bool HasHit(Vector2 screen)
+        {
+            if(root==null||!root.gameObject.activeInHierarchy)return false;
+            foreach(var m in pool)
+                if(m.Group!=null&&m.Root.gameObject.activeInHierarchy&&RectTransformUtility.RectangleContainsScreenPoint(m.Root,screen))return true;
+            return false;
+        }
+        internal ObservedPoint[] Hit(Vector2 screen,Vector3 player)
+        {
+            if(root==null||!root.gameObject.activeInHierarchy)return Array.Empty<ObservedPoint>();
+            return LayerSelection.Snapshot(pool.Where(m=>m.Group!=null&&m.Root.gameObject.activeInHierarchy&&
+                RectTransformUtility.RectangleContainsScreenPoint(m.Root,screen)).Select(m=>m.Group),player.x,player.z);
+        }
         internal void ForgetView(){root=null;pool.Clear();groups.Clear();revision=-1;refreshAt=explorationAt=0;}
         internal void Hide()
         {

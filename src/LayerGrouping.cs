@@ -13,8 +13,17 @@ namespace ValheimNavigation
     internal sealed class LayerGroup
     {
         internal readonly LayerCandidate Anchor;
-        internal int Count=1;
-        internal LayerGroup(LayerCandidate anchor){Anchor=anchor;}
+        internal readonly List<ObservedPoint> Members=new List<ObservedPoint>();
+        internal int Count=>Members.Count;
+        internal LayerGroup(LayerCandidate anchor){Anchor=anchor;Members.Add(anchor.World);}
+    }
+    internal static class LayerSelection
+    {
+        internal static ObservedPoint[] Snapshot(IEnumerable<LayerGroup> groups,float playerX,float playerZ)
+            =>groups.SelectMany(g=>g.Members).Distinct().OrderBy(p=>DistanceSquared(p,playerX,playerZ))
+                .ThenBy(p=>p.Kind).ThenBy(p=>p.X).ThenBy(p=>p.Z).ToArray();
+        private static double DistanceSquared(ObservedPoint p,float x,float z)
+        {double dx=(double)p.X-x,dz=(double)p.Z-z;return dx*dx+dz*dz;}
     }
     internal static class LayerGrouping
     {
@@ -38,7 +47,7 @@ namespace ValheimNavigation
                             double xx=group.Anchor.X-p.X,yy=group.Anchor.Y-p.Y,d=xx*xx+yy*yy;
                             if(d<=best){nearest=group;best=d;}
                         }
-                if(nearest!=null){nearest.Count++;continue;}
+                if(nearest!=null){nearest.Members.Add(p.World);continue;}
                 var g=new LayerGroup(p);result.Add(g);
                 var key=Tuple.Create(x,y,p.World.Kind);
                 if(!cells.TryGetValue(key,out var bucket))cells.Add(key,bucket=new List<LayerGroup>());
