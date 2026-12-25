@@ -30,6 +30,7 @@ namespace ValheimNavigation
         private readonly MapLayersView layersView=new MapLayersView();
         private RectTransform layersPanel,layerCard,layerScrim;
         private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked;
+        private Button layerDepletionButton;
         private ObservedPoint[] layerSelection,layerPress;
         private Vector3 layerDown;
         private int layerSelected,layerCardPage;
@@ -396,6 +397,12 @@ namespace ValheimNavigation
                 Ui.Set(layerAvailability,AvailabilityText(p));
                 layerAvailability.color=U.C(p.State==ResourceState.Available?Tone.Accent:p.State==ResourceState.Unknown?Tone.Muted:Tone.Ink);
             }
+            if(layerDepletionButton!=null)
+            {
+                Ui.Set(layerDepletionButton.GetComponentInChildren<TextMeshProUGUI>(),p.State==ResourceState.Depleted?
+                    L("Restore observation","Восстановить объект","Objekt wiederherstellen"):L("Mark depleted","Пометить исчерпанным","Als erschöpft markieren"));
+                U.ApplyAppearance(layerDepletionButton,p.State==ResourceState.Depleted?ButtonAppearance.Selected:ButtonAppearance.Normal);
+            }
             if(layerChecked!=null)Ui.Set(layerChecked,p.CheckedUtcTicks>0?
                 L("Checked: ","Проверено: ","Geprüft: ")+new DateTime(p.CheckedUtcTicks,DateTimeKind.Utc).ToLocalTime().ToString("g"):
                 L("No automatic check yet","Автопроверки ещё не было","Noch nicht automatisch geprüft"));
@@ -474,7 +481,7 @@ namespace ValheimNavigation
                 var pos=LayerPoint(point);string name=MapLayersView.Name(point.Kind);var pinType=LayerPinType(point.Kind);
                 CloseLayerCard();OpenEditor(null,pos,name,pinType);
             })).interactable=MapBridge.CanEdit;
-            Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
+            layerDepletionButton=Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
                 L("Mark depleted","Пометить исчерпанным","Als erschöpft markieren"),()=>LayerAction(point=>{
                     if(point.State==ResourceState.Depleted)config.Layers.RestoreAvailability(point);
                     else config.Layers.SetManual(point,true);

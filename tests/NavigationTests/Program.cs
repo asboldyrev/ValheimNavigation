@@ -199,6 +199,47 @@ static class Program
         Check(LayerSelection.Snapshot(new[]{grouped[0],grouped[0]},0,0).Length==2,"no repeated members in snapshot");
         var snapshot=LayerSelection.Snapshot(LayerGrouping.Build(customRadius,64),1,0);
         Check(snapshot.Length==2&&snapshot[0].X==1&&snapshot[1].X==0,"group goal uses actual member coordinates");
+        string availabilityDir=Path.Combine(Path.GetTempPath(),"nav-availability-"+Guid.NewGuid());
+        try
+        {
+            var resources=new ObservedLayers(availabilityDir,m=>throw new Exception(m));
+            resources.Switch("world-a");
+            Check(resources.Observe(LayerKind.Raspberry,1,2),"legacy point");
+            var legacy=resources.Query(0,0,3,3).Single();
+            Check(legacy.State==ResourceState.Unknown&&legacy.CheckedUtcTicks==0,"legacy unverified");
+            resources.Flush();
+            resources.Switch(null);resources.Switch("world-a");
+            Check(resources.Query(0,0,3,3).Single().State==ResourceState.Unknown,"read legacy TSV");
+            resources.Observe(LayerKind.Raspberry,1,2,ResourceState.Available,out var berry);
+            Check(berry.State==ResourceState.Available&&berry.CheckedUtcTicks>0,"positive evidence");
+            Check(resources.SetAutomatic(berry,ResourceState.Picked)&&ResourceAvailability.Inactive(berry)&&ResourceAvailability.Visible(berry,false),"picked visible for regrowth");
+            Check(!resources.SetAutomatic(berry,ResourceState.Unknown)&&berry.State==ResourceState.Picked,"no absence based change");
+            Check(resources.SetAutomatic(berry,ResourceState.Available),"regrowth");
+            resources.Observe(LayerKind.Copper,4,5,ResourceState.Available,out var ore);
+            Check(resources.SetAutomatic(ore,ResourceState.Depleted)&&!ResourceAvailability.Visible(ore,false)&&ResourceAvailability.Visible(ore,true),"confirmed destruction hidden reversibly");
+            resources.Observe(LayerKind.Skull,10,10,ResourceState.Available,out var shell);
+            Check(shell.State==ResourceState.Unknown&&!resources.SetAutomatic(shell,ResourceState.Depleted),"skull presence not availability proof");
+            Check(resources.SetManual(shell,true)&&shell.ManualDepleted,"manual mark");
+            Check(resources.SetManual(berry,true),"manual override");
+            resources.SetAutomatic(berry,ResourceState.Picked);
+            Check(berry.State==ResourceState.Depleted,"manual override retained");
+            resources.Switch("world-b");Check(resources.Count==0&&!resources.Contains(ore),"scope isolation");
+            resources.Switch("world-a");
+            berry=resources.Query(0,0,3,3).Single();
+            ore=resources.Query(3,4,5,6).Single();
+            shell=resources.Query(9,9,11,11).Single();
+            Check(berry.ManualDepleted&&berry.AutomaticState==ResourceState.Picked&&ore.State==ResourceState.Depleted&&shell.ManualDepleted,"state sidecar persistence");
+            Check(resources.RestoreAvailability(berry)&&berry.State==ResourceState.Picked,"restore preserves last automatic evidence");
+            Check(resources.RestoreAvailability(ore)&&ore.State==ResourceState.Unknown,"restore exhausted record to unverified");
+            Check(resources.RestoreAvailability(shell)&&shell.State==ResourceState.Unknown,"restore manual skull");
+            resources.Observe(LayerKind.Copper,4,5,ResourceState.Available,out ore);
+            Check(ore.State==ResourceState.Available,"rediscovery restores positive evidence");
+            resources.Switch(null);resources.Switch("world-a");
+            Check(resources.Query(3,4,5,6).Single().State==ResourceState.Available,"restored state saved");
+            Check(File.ReadAllLines(Directory.GetFiles(availabilityDir,"*.tsv").Single()).All(line=>line.Split('\t').Length==3),"legacy coordinate format unchanged");
+            resources.Switch(null);
+        }
+        finally{if(Directory.Exists(availabilityDir))Directory.Delete(availabilityDir,true);}
         Console.WriteLine("Navigation tests passed.");
     }
 }

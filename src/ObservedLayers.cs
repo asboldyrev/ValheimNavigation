@@ -165,6 +165,14 @@ namespace ValheimNavigation
         }
         // Keep the original three-column TSV readable by older versions.
         // Availability metadata is an independently atomic sidecar.
+        internal bool RestoreAvailability(ObservedPoint point)
+        {
+            if(!Contains(point)||point.State!=ResourceState.Depleted)return false;
+            point.ManualDepleted=false;
+            if(point.AutomaticState==ResourceState.Depleted)
+            {point.AutomaticState=ResourceState.Unknown;point.CheckedUtcTicks=0;}
+            stateDirty=true;Revision++;Flush();return true;
+        }
         private void LoadStates()
         {
             string file=path+".state";

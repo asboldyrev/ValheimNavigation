@@ -108,3 +108,10 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Snapshot actual members of grouped and overlapping markers, nearest first, with paged selection.
 - Display coordinates and live horizontal distance; copy, center, set temporary goal or open normal pin editor with a prefilled name and standard icon.
 - Keep existing observation data, exploration policy and local-only behavior; no depletion tracking yet.
+
+## 0.4.4 (experimental)
+
+- Last-known availability for supported pickables, ore and spawners, confirmed tracked ZDO destruction only; never infer depletion from absence.
+- Reversible manual exhausted flags, restore action, last check time and status on object cards.
+- Show depleted filter in layer browser; dim inactive groups. Separate backward-compatible state sidecar.
+- Keep unknown states for skull/root/locations without reliable quantity evidence.

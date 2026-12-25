@@ -157,8 +157,8 @@ namespace ValheimNavigation
                     marker.Group=g;var sprite=Icon(p.Kind,out bool item);
                     marker.Icon.sprite=sprite;marker.Icon.enabled=sprite!=null;
                     bool inactive=g.Members.All(ResourceAvailability.Inactive);
-                    var iconColor=item?Color.white:Tint(p.Kind);iconColor.a=inactive?.42f:1;marker.Icon.color=iconColor;
-                    var labelColor=Tint(p.Kind);labelColor.a=inactive?.55f:1;marker.Label.color=labelColor;
+                    var iconColor=item?Color.white:Tint(p.Kind);iconColor.a=inactive ? .42f : 1;marker.Icon.color=iconColor;
+                    var labelColor=Tint(p.Kind);labelColor.a=inactive ? .55f : 1;marker.Label.color=labelColor;
                     Ui.Set(marker.Label,multiple?g.Count.ToString():sprite==null?"•":"");
                 }
             }

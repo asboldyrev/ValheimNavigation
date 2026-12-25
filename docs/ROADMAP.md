@@ -37,3 +37,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 0.4.3 adds object cards and navigation to actual group members. Next: confirmed availability/depletion handling, then FarmChunk integration. 0.4.2 author runtime checks were generally successful; not every catalog type has been individually verified.
 
 0.4.3 author confirmed runtime checks successful. Ordinary map-pin filter persistence across sessions is deferred pending vanilla comparison and demonstrated need; no implementation change.
+
+0.4.4 adds conservative resource availability, manual exhausted/restore, and last-check metadata. Runtime validation remains necessary for destruction events and all catalog types. Next: FarmChunk layer integration, then seed data research. Ordinary pin filter persistence remains deferred.
