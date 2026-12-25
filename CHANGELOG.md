@@ -101,3 +101,10 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Read loaded location roots; keep exploration checks and collection radius. Exclude sky dungeon interior observations.
 - Paged category browser, expand/collapse, category toggles, persistent filters, native item/map icons.
 - Independent marker scale and grouping radius; new layers hidden by default.
+
+## 0.4.3 (experimental)
+
+- Inspect observed objects with Shift+LMB or Alt+LMB without changing ordinary map clicks.
+- Snapshot actual members of grouped and overlapping markers, nearest first, with paged selection.
+- Display coordinates and live horizontal distance; copy, center, set temporary goal or open normal pin editor with a prefilled name and standard icon.
+- Keep existing observation data, exploration policy and local-only behavior; no depletion tracking yet.

@@ -37,7 +37,7 @@ namespace ValheimNavigation
         private bool layerCardWarned;
         private const int LayerCardPageSize=4;
         private bool LayerCardOpen=>layerSelection!=null&&layerSelection.Length>0;
-        private bool LayerPickKey=>Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt);
+        private bool LayerPickKey=>Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt)||Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
         private bool CanPickLayer=>Active&&config.LayersEnabled.Value&&config.Layers.Ready&&!editing&&toolMode==0&&
             !LayerCardOpen&&!measure.Active&&!goalView.BlocksClicks&&!OverControls();
         private bool LayerPointAllowed(ObservedPoint p)=>config.LayersEnabled.Value&&config.Layers.Ready&&
@@ -540,7 +540,7 @@ namespace ValheimNavigation
         private static void ToggleGame(Toggle toggle){if(toggle!=null&&toggle.gameObject.activeInHierarchy&&toggle.interactable)toggle.isOn=!toggle.isOn;}
         private void BuildHints()
         {
-            string[] labels={L("Pin  2×LMB","Метка  2×ЛКМ","Markierung  2×LMB"),L("Cross off  LMB","Зачеркнуть  ЛКМ","Abhaken  LMB"),L("Remove  RMB","Удалить  ПКМ","Entfernen  RMB"),L("Ping  MMB","Пинг  СКМ","Ping  MMB"),L("Copy  Ctrl+C","Копировать  Ctrl+C","Kopieren  Ctrl+C"),L("Layer  Alt+LMB","Объект  Alt+ЛКМ","Objekt  Alt+LMB"),L("Close  ","Закрыть  ","Schließen  ")+MapBridge.MapKey()};
+            string[] labels={L("Pin  2×LMB","Метка  2×ЛКМ","Markierung  2×LMB"),L("Cross off  LMB","Зачеркнуть  ЛКМ","Abhaken  LMB"),L("Remove  RMB","Удалить  ПКМ","Entfernen  RMB"),L("Ping  MMB","Пинг  СКМ","Ping  MMB"),L("Copy  Ctrl+C","Копировать  Ctrl+C","Kopieren  Ctrl+C"),L("Layer  Shift+LMB","Объект  Shift+ЛКМ","Objekt  Shift+LMB"),L("Close  ","Закрыть  ","Schließen  ")+MapBridge.MapKey()};
             float maxWidth=Mathf.Max(150,area.width-ControlsWidth-ScaleWidth-4*Inset-12);
             hints=U.FittedLabel(canvas.Root,"Key hints",string.Join("   ·   ",labels),maxWidth,out var size);
             float w=size.x;hintsHeight=size.y;

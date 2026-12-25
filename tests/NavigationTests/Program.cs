@@ -192,6 +192,13 @@ static class Program
             new LayerCandidate(new ObservedPoint(LayerKind.Tin,1,0),50,0)
         };
         Check(LayerGrouping.Build(customRadius,32).Count==2&&LayerGrouping.Build(customRadius,64).Count==1,"configurable grouping radius");
+        var cardMembers=LayerSelection.Snapshot(grouped,2,0);
+        Check(cardMembers.Length==4,"card retains all real grouped objects");
+        Check(cardMembers[0].X==2&&cardMembers[0].Z==0,"nearest actual object selected");
+        Check(cardMembers.Count(p=>p.Kind==LayerKind.Copper)==3&&cardMembers.Count(p=>p.Kind==LayerKind.Root)==1,"overlap preserves individual types");
+        Check(LayerSelection.Snapshot(new[]{grouped[0],grouped[0]},0,0).Length==2,"no repeated members in snapshot");
+        var snapshot=LayerSelection.Snapshot(LayerGrouping.Build(customRadius,64),1,0);
+        Check(snapshot.Length==2&&snapshot[0].X==1&&snapshot[1].X==0,"group goal uses actual member coordinates");
         Console.WriteLine("Navigation tests passed.");
     }
 }

@@ -31,3 +31,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 0.4.1 is a corrective iteration: skull discovery, marker motion and grouping, enhanced pin creation. Broader resource catalog remains next after in-game verification.
 
 0.4.2 expands the observed catalog and introduces category controls and native icons. Next: object cards, target navigation and verified depletion; runtime coverage of location roots is subject to testing.
+
+0.4.3 adds object cards and navigation to actual group members. Next: confirmed availability/depletion handling, then FarmChunk integration. 0.4.2 author runtime checks were generally successful; not every catalog type has been individually verified.
