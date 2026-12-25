@@ -20,7 +20,7 @@ namespace ValheimNavigation
         private int revision=-1,mask=-1,previousRadius;
         private static readonly Dictionary<LayerKind,Sprite> itemIcons=new Dictionary<LayerKind,Sprite>();
         private static ObjectDB iconDb;
-        private bool previousAll;
+        private bool previousAll,previousShowDepleted;
         private Vector3 previousOrigin,previousU,previousV;
         private Rect previousArea;
         internal int VisibleGroups{get;private set;}
@@ -87,7 +87,7 @@ namespace ValheimNavigation
             var icon=Ui.Node(r,"Resource icon");var image=icon.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
             var marker=new Marker{Root=r,Label=text,Icon=image};pool.Add(marker);return marker;
         }
-        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,int enabledMask,bool allObserved,int markerPercent,int groupRadius)
+        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,int enabledMask,bool allObserved,int markerPercent,int groupRadius,bool showDepleted)
         {
             if(enabledMask==0||!store.Ready||(!allObserved&&!Exploration.Available)){Hide();return;}
             var origin=area.center;
@@ -103,7 +103,7 @@ namespace ValheimNavigation
                     return new Vector2(float.NaN,float.NaN);
                 return origin+new Vector2((float)sx*step,(float)sy*step);
             }
-            bool changed=revision!=store.Revision||mask!=enabledMask||previousAll!=allObserved||!area.Equals(previousArea)||previousRadius!=groupRadius;
+            bool changed=revision!=store.Revision||mask!=enabledMask||previousAll!=allObserved||!area.Equals(previousArea)||previousRadius!=groupRadius||previousShowDepleted!=showDepleted;
             bool zoomChanged=(basisU-previousU).sqrMagnitude>previousU.sqrMagnitude*.0004f||
                 (basisV-previousV).sqrMagnitude>previousV.sqrMagnitude*.0004f;
             bool moved=(Project(previousOrigin.x,previousOrigin.z)-origin).sqrMagnitude>Margin*Margin*.25f;
@@ -113,7 +113,7 @@ namespace ValheimNavigation
             if(changed||(now>=refreshAt&&(moved||zoomChanged||now>=explorationAt)))
             {
                 refreshAt=now+.10f;explorationAt=now+1;
-                revision=store.Revision;mask=enabledMask;previousAll=allObserved;previousRadius=groupRadius;
+                revision=store.Revision;mask=enabledMask;previousAll=allObserved;previousRadius=groupRadius;previousShowDepleted=showDepleted;
                 previousOrigin=w0;previousU=basisU;previousV=basisV;previousArea=area;
                 float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
                 foreach(float sx in new[]{area.xMin-Margin,area.xMax+Margin})foreach(float sy in new[]{area.yMin-Margin,area.yMax+Margin})
@@ -124,7 +124,7 @@ namespace ValheimNavigation
                 var candidates=new List<LayerCandidate>();
                 foreach(var p in store.Query(Mathf.Clamp(minX,-100000,100000),Mathf.Clamp(minZ,-100000,100000),Mathf.Clamp(maxX,-100000,100000),Mathf.Clamp(maxZ,-100000,100000)))
                 {
-                    if((enabledMask&(1<<(int)p.Kind))==0||(!allObserved&&!Exploration.Contains(new Vector3(p.X,0,p.Z))))continue;
+                    if((enabledMask&(1<<(int)p.Kind))==0||!ResourceAvailability.Visible(p,showDepleted)||(!allObserved&&!Exploration.Contains(new Vector3(p.X,0,p.Z))))continue;
                     var pos=Project(p.X,p.Z);
                     if(float.IsNaN(pos.x)||float.IsNaN(pos.y)||float.IsInfinity(pos.x)||float.IsInfinity(pos.y))continue;
                     candidates.Add(new LayerCandidate(p,pos.x,pos.y));
@@ -155,8 +155,10 @@ namespace ValheimNavigation
                 if(marker.Group!=g)
                 {
                     marker.Group=g;var sprite=Icon(p.Kind,out bool item);
-                    marker.Icon.sprite=sprite;marker.Icon.enabled=sprite!=null;marker.Icon.color=item?Color.white:Tint(p.Kind);
-                    marker.Label.color=Tint(p.Kind);
+                    marker.Icon.sprite=sprite;marker.Icon.enabled=sprite!=null;
+                    bool inactive=g.Members.All(ResourceAvailability.Inactive);
+                    var iconColor=item?Color.white:Tint(p.Kind);iconColor.a=inactive?.42f:1;marker.Icon.color=iconColor;
+                    var labelColor=Tint(p.Kind);labelColor.a=inactive?.55f:1;marker.Label.color=labelColor;
                     Ui.Set(marker.Label,multiple?g.Count.ToString():sprite==null?"•":"");
                 }
             }

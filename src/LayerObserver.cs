@@ -31,11 +31,19 @@ namespace ValheimNavigation
     }
     // Only instantiated network views; never enumerate unloaded ZDOs,
     // ask the server, or run world generation.
-    internal sealed class LayerObserver
+    internal sealed class LayerObserver:IDisposable
     {
         private static readonly FieldInfo Instances=AccessTools.Field(typeof(ZNetScene),"m_instances");
         private static readonly FieldInfo ProxyInstance=AccessTools.Field(typeof(LocationProxy),"m_instance");
         private readonly List<ZNetView> batch=new List<ZNetView>();
+        private static readonly FieldInfo PickedField=AccessTools.Field(typeof(Pickable),"m_picked");
+        private static readonly FieldInfo SpawnAfterDestroy=AccessTools.Field(typeof(Destructible),"m_spawnWhenDestroyed");
+        private readonly Dictionary<ZDOID,ObservedPoint> tracked=new Dictionary<ZDOID,ObservedPoint>();
+        private readonly NavigationPlugin config;
+        private readonly Harmony lifecycle=new Harmony("asboldyrev.valheim.navigation.resource-lifecycle");
+        private static LayerObserver instance;
+        private bool lifecycleWarned;
+        private bool lifecycleInstalled;
         private readonly HashSet<string> diagnostics=new HashSet<string>(StringComparer.Ordinal);
         private static readonly MethodInfo GetZdo=AccessTools.Method(typeof(ZNetView),"GetZDO",Type.EmptyTypes);
         private static readonly MethodInfo GetPrefab=AccessTools.Method(typeof(ZDO),"GetPrefab",Type.EmptyTypes);
@@ -49,8 +57,76 @@ namespace ValheimNavigation
         private int index;
         private bool reported;
         internal bool Available=>Instances!=null;
-        internal LayerObserver(Action<string> warn){this.warn=warn;}
-        internal void Reset(){batch.Clear();skullBatch.Clear();index=skullIndex=0;nextScan=nextSave=0;diagnostics.Clear();prefabNames.Clear();wasEnabled=false;}
+        internal LayerObserver(NavigationPlugin config,Action<string> warn)
+        {
+            this.config=config;this.warn=warn;instance=this;
+            try
+            {
+                var method=AccessTools.Method(typeof(ZDOMan),"HandleDestroyedZDO",new[]{typeof(ZDOID)});
+                if(method==null){warn("Resource destruction API unavailable; automatic depletion limited to pickable state.");return;}
+                lifecycle.Patch(method,prefix:new HarmonyMethod(typeof(LayerObserver),nameof(BeforeDestroy)),
+                    postfix:new HarmonyMethod(typeof(LayerObserver),nameof(AfterDestroy)));
+                lifecycleInstalled=true;
+            }
+            catch(Exception e){warn("Resource destruction hook: "+e.Message);}
+        }
+        public void Dispose(){if(instance==this)instance=null;lifecycle.UnpatchSelf();Reset();}
+        private bool Current=>config.LayersEnabled.Value&&config.Layers.Ready&&Player.m_localPlayer!=null&&
+            ZNetScene.instance!=null&&config.LayerScopeCurrent;
+        // A ZDO destruction notification is different from GameObject unload.
+        // Capture only known, whitelisted, currently tracked identities.
+        private static void BeforeDestroy(ZDOMan __instance,ZDOID __0,out ObservedPoint __state)
+        {
+            __state=null;
+            var observer=instance;
+            if(observer==null||!observer.tracked.TryGetValue(__0,out var point))return;
+            try
+            {
+                if(observer.Current&&observer.config.Layers.Contains(point)&&__instance.GetZDO(__0)!=null)__state=point;
+            }
+            catch(Exception e){observer.WarnLifecycle(e);}
+        }
+        private static void AfterDestroy(ZDOMan __instance,ZDOID __0,ObservedPoint __state)
+        {
+            var observer=instance;
+            if(observer==null||!observer.tracked.ContainsKey(__0))return;
+            try
+            {
+                if(__instance.GetZDO(__0)!=null)return;
+                observer.tracked.Remove(__0);
+                if(__state==null||!observer.Current)return;
+                // Two network identities can share a rounded coordinate.
+                // Keep it until every known identity is explicitly gone.
+                foreach(var other in observer.tracked.Values)if(ReferenceEquals(other,__state))return;
+                observer.config.Layers.SetAutomatic(__state,ResourceState.Depleted);
+            }
+            catch(Exception e){observer.WarnLifecycle(e);}
+        }
+        private void WarnLifecycle(Exception e){if(!lifecycleWarned){lifecycleWarned=true;warn("Resource lifecycle: "+e.Message);}}
+        private ResourceState ReadAvailability(LayerKind kind,ZNetView view,out bool canTrack)
+        {
+            canTrack=false;
+            if(view==null||!ResourceAvailability.SupportsAutomatic(kind)||!view.IsValid())return ResourceState.Unknown;
+            var pickable=view.GetComponent<Pickable>();
+            if(pickable!=null)
+            {
+                canTrack=true;
+                return PickedField?.GetValue(pickable) is bool picked?(picked?ResourceState.Picked:ResourceState.Available):ResourceState.Unknown;
+            }
+            if(LayerCatalog.Get(kind).Category==LayerCategory.Plants)return ResourceState.Unknown;
+            // Do not call an intact rock depleted when it transforms into
+            // its fractured prefab. An unknown successor API also fails closed.
+            var destructible=view.GetComponent<Destructible>();
+            bool replacement=destructible!=null&&(SpawnAfterDestroy==null||SpawnAfterDestroy.GetValue(destructible) is GameObject successor&&successor!=null);
+            if(kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile||
+                view.GetComponent<MineRock>()!=null||view.GetComponent<MineRock5>()!=null||destructible!=null)
+            {
+                canTrack=!replacement;
+                return ResourceState.Available;
+            }
+            return ResourceState.Unknown;
+        }
+        internal void Reset(){batch.Clear();skullBatch.Clear();index=skullIndex=0;nextScan=nextSave=0;diagnostics.Clear();prefabNames.Clear();tracked.Clear();wasEnabled=false;}
         private string PrefabName(ZNetView view)
         {
             if(GetZdo==null||GetPrefab==null||FindPrefab==null)return null;
@@ -84,7 +160,18 @@ namespace ValheimNavigation
                 if(diagnostics.Add(key))warn("Skull candidate: "+name+"; prefab="+(canonical??"local")+
                     "; X/Z="+point.x.ToString("0")+","+point.z.ToString("0")+"; permitted="+explored);
             }
-            if(explored)store.Observe(kind,point.x,point.z);
+            if(explored)
+            {
+                ResourceState state=ResourceState.Unknown;bool canTrack=false;
+                try{state=ReadAvailability(kind,view,out canTrack);}
+                catch(Exception e){WarnLifecycle(e);}
+                store.Observe(kind,point.x,point.z,state,out var observation);
+                if(lifecycleInstalled&&canTrack&&observation!=null&&view!=null&&view.IsValid())
+                {
+                    var zdo=view.GetZDO();
+                    if(zdo!=null&&(tracked.Count<ObservedLayers.Limit||tracked.ContainsKey(zdo.m_uid)))tracked[zdo.m_uid]=observation;
+                }
+            }
         }
         private void CollectNearbySkulls(Vector3 player)
         {

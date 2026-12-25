@@ -29,7 +29,7 @@ namespace ValheimNavigation
         private readonly MapGoalView goalView=new MapGoalView();
         private readonly MapLayersView layersView=new MapLayersView();
         private RectTransform layersPanel,layerCard,layerScrim;
-        private TextMeshProUGUI layerDistance,layerCardStatus;
+        private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked;
         private ObservedPoint[] layerSelection,layerPress;
         private Vector3 layerDown;
         private int layerSelected,layerCardPage;
@@ -40,8 +40,9 @@ namespace ValheimNavigation
         private bool LayerPickKey=>Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt)||Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
         private bool CanPickLayer=>Active&&config.LayersEnabled.Value&&config.Layers.Ready&&!editing&&toolMode==0&&
             !LayerCardOpen&&!measure.Active&&!goalView.BlocksClicks&&!OverControls();
-        private bool LayerPointAllowed(ObservedPoint p)=>config.LayersEnabled.Value&&config.Layers.Ready&&
+        private bool LayerPointAllowed(ObservedPoint p)=>config.LayersEnabled.Value&&config.Layers.Contains(p)&&
             (config.LayerMask&(1<<(int)p.Kind))!=0&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)));
+        private bool LayerPointVisible(ObservedPoint p)=>LayerPointAllowed(p)&&ResourceAvailability.Visible(p,config.LayerShowDepleted.Value);
         private static Vector3 LayerPoint(ObservedPoint p)=>new Vector3(p.X,0,p.Z);
         private Button layersButton,layersMaster;
         private TextMeshProUGUI layersStatus;
@@ -49,7 +50,7 @@ namespace ValheimNavigation
         private string layersKey="";
         private LayerCategory? expandedLayerCategory;
         private int layerPage;
-        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-3*30-5*PanelGap)/(30+PanelGap)),2,8);
+        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-4*30-6*PanelGap)/(30+PanelGap)),1,8);
         private void LayerPageReset(){layerPage=0;layersKey="";}
         private void ToggleLayerCategory(LayerCategory category)
         {
@@ -212,7 +213,7 @@ namespace ValheimNavigation
         private void Border()=>U.Frame(canvas.Root,"Map frame",area);
         private void BuildFrame()
         {
-            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=null;layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=null;layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -268,7 +269,7 @@ namespace ValheimNavigation
             try
             {
                 bool enabled=config.LayersEnabled.Value;
-                string key=layersOpen+"|"+enabled+"|"+config.LayerAllObserved.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+expandedLayerCategory+"|"+layerPage+"|"+LayerPageRows;
+                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+expandedLayerCategory+"|"+layerPage+"|"+LayerPageRows;
                 if(layersKey!=key)
                 {
                     layersKey=key;Remove(ref layersPanel);layersStatus=null;
@@ -285,7 +286,7 @@ namespace ValheimNavigation
                         layerPage=Mathf.Clamp(layerPage,0,pages-1);
                         int rows=Math.Min(pageSize,count-layerPage*pageSize);
                         int extra=expandedLayerCategory.HasValue?1:0;
-                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+2).Concat(new[]{24f}).ToArray());
+                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+3).Concat(new[]{24f}).ToArray());
                         layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-h,InfoWidth,h);
                         if(expandedLayerCategory.HasValue)
                         {
@@ -315,10 +316,12 @@ namespace ValheimNavigation
                         Button(nav,"›",()=>{layerPage=Math.Min(pages-1,layerPage+1);layersKey="";}).interactable=layerPage+1<pages;
                         Button(layersPanel,config.LayerAllObserved.Value?L("All observed","Всё обнаруженное","Alles Beobachtete"):L("Explored only","Только исследованное","Nur Erkundetes"),
                             ()=>config.LayerAllObserved.Value=!config.LayerAllObserved.Value,config.LayerAllObserved.Value).interactable=enabled;
+                        Button(layersPanel,(config.LayerShowDepleted.Value?"✓ ":"○ ")+L("Show depleted","Показывать исчерпанные","Erschöpfte anzeigen"),
+                            ()=>config.LayerShowDepleted.Value=!config.LayerShowDepleted.Value,config.LayerShowDepleted.Value).interactable=enabled;
                         layersStatus=Text(layersPanel,"",TextRole.Caption,Tone.Muted,24);U.FitLabel(layersStatus);
                     }
                 }
-                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value);
+                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value,config.LayerShowDepleted.Value);
                 else layersView.Hide();
                 if(layersStatus!=null)
                 {
@@ -339,7 +342,7 @@ namespace ValheimNavigation
         private void CloseLayerCard()
         {
             layerSelection=null;layerPress=null;layerCardScope=layerPressScope=null;
-            layerDistance=layerCardStatus=null;Remove(ref layerCard);Remove(ref layerScrim);
+            layerDistance=layerCardStatus=layerAvailability=layerChecked=null;Remove(ref layerCard);Remove(ref layerScrim);
         }
         private void PollLayerCard(Vector3 player)
         {
@@ -355,7 +358,7 @@ namespace ValheimNavigation
                 layerPress=null;
                 if(LayerPickKey&&CanPickLayer)
                 {
-                    var hit=layersView.Hit(Input.mousePosition,player).Where(LayerPointAllowed).ToArray();
+                    var hit=layersView.Hit(Input.mousePosition,player).Where(LayerPointVisible).ToArray();
                     if(hit.Length>0){layerPress=hit;layerDown=Input.mousePosition;layerPressScope=GamePins.Scope();}
                 }
             }
@@ -364,12 +367,23 @@ namespace ValheimNavigation
             {layerPress=null;return;}
             if(Input.GetMouseButtonUp(0))
             {
-                var hit=layerPress.Where(LayerPointAllowed).ToArray();layerPress=null;
+                var hit=layerPress.Where(LayerPointVisible).ToArray();layerPress=null;
                 if(hit.Length==0)return;
                 layerSelection=hit;layerSelected=layerCardPage=0;layerCardScope=GamePins.Scope();
                 BuildLayerCard();UpdateLayerCardDistance(player);
             }
             else if(!Input.GetMouseButton(0))layerPress=null;
+        }
+        private static string AvailabilityText(ObservedPoint point)
+        {
+            if(point.ManualDepleted)return L("Marked depleted manually","Исчерпан (вручную)","Manuell als erschöpft markiert");
+            switch(point.State)
+            {
+                case ResourceState.Available:return L("Last check: available","Последняя проверка: доступен","Zuletzt verfügbar");
+                case ResourceState.Picked:return L("Last check: collected","Последняя проверка: собран","Zuletzt gesammelt");
+                case ResourceState.Depleted:return L("Destruction confirmed","Уничтожение подтверждено","Zerstörung bestätigt");
+                default:return L("Availability not verified","Наличие ресурса не проверено","Verfügbarkeit ungeprüft");
+            }
         }
         private void UpdateLayerCardDistance(Vector3 player)
         {
@@ -377,6 +391,14 @@ namespace ValheimNavigation
             var p=layerSelection[layerSelected];
             Ui.Set(layerDistance,L("Distance: ","Расстояние: ","Entfernung: ")+MapMeasureMath.Distance(
                 NavigationMath.Distance(p.X-player.x,p.Z-player.z),L("m","м","m"),L("km","км","km")));
+            if(layerAvailability!=null)
+            {
+                Ui.Set(layerAvailability,AvailabilityText(p));
+                layerAvailability.color=U.C(p.State==ResourceState.Available?Tone.Accent:p.State==ResourceState.Unknown?Tone.Muted:Tone.Ink);
+            }
+            if(layerChecked!=null)Ui.Set(layerChecked,p.CheckedUtcTicks>0?
+                L("Checked: ","Проверено: ","Geprüft: ")+new DateTime(p.CheckedUtcTicks,DateTimeKind.Utc).ToLocalTime().ToString("g"):
+                L("No automatic check yet","Автопроверки ещё не было","Noch nicht automatisch geprüft"));
         }
         private void LayerAction(Action<ObservedPoint> action)
         {
@@ -410,9 +432,9 @@ namespace ValheimNavigation
             int pages=(layerSelection.Length+LayerCardPageSize-1)/LayerCardPageSize;
             layerCardPage=Mathf.Clamp(layerCardPage,0,pages-1);
             int start=layerCardPage*LayerCardPageSize,rows=Math.Min(LayerCardPageSize,layerSelection.Length-start);
-            var heights=new List<float>{28,24,28,24,24};
+            var heights=new List<float>{28,24,28,24,24,24,24};
             if(multiple){for(int i=0;i<rows;i++)heights.Add(30);heights.Add(30);}
-            heights.AddRange(new[]{30f,30f,30f});
+            heights.AddRange(new[]{30f,30f,30f,30f});
             float h=UiLayout.StackHeight(heights.ToArray()),w=Mathf.Min(440,area.width-24);
             layerCard=Panel("Observed object card",area.center.x-w/2,area.center.y-h/2,w,h);
             var p=layerSelection[layerSelected];
@@ -426,15 +448,17 @@ namespace ValheimNavigation
             var coordinate=Text(coords,Pair(LayerPoint(p)),TextRole.Data,Tone.Ink,28);U.FitLabel(coordinate);
             U.CopyButton(coords,()=>LayerAction(point=>{GUIUtility.systemCopyBuffer=CopyPair(LayerPoint(point));Ui.Set(layerCardStatus,L("Coordinates copied","Координаты скопированы","Koordinaten kopiert"));}));
             layerDistance=Text(layerCard,"",TextRole.Data,Tone.Ink,24);
+            layerAvailability=Text(layerCard,AvailabilityText(p),TextRole.Caption,Tone.Ink,24);
+            layerChecked=Text(layerCard,"",TextRole.Caption,Tone.Muted,24);
             layerCardStatus=Text(layerCard,multiple?L("Objects: ","Объектов: ","Objekte: ")+layerSelection.Length:
-                L("Availability not verified","Наличие ресурса не проверено","Verfügbarkeit ungeprüft"),TextRole.Caption,Tone.Muted,24);
+                L("Last known state, not live guarantee","Состояние на момент проверки","Zuletzt bekannter Zustand"),TextRole.Caption,Tone.Muted,24);
             if(multiple)
             {
                 for(int i=start;i<start+rows;i++)
                 {
                     int index=i;var member=layerSelection[i];
                     var row=U.Row(layerCard,"Group member",4);Ui.Size(row,h:30,flexH:0);
-                    var button=Button(row,(i==layerSelected?"✓ ":"")+MapLayersView.Name(member.Kind)+" · "+Pair(LayerPoint(member)),()=>{layerSelected=index;BuildLayerCard();},i==layerSelected);
+                    var button=Button(row,(i==layerSelected?"✓ ":"")+(member.State==ResourceState.Depleted?"× ":member.State==ResourceState.Picked?"○ ":"")+MapLayersView.Name(member.Kind)+" · "+Pair(LayerPoint(member)),()=>{layerSelected=index;BuildLayerCard();},i==layerSelected);
                 }
                 var nav=U.Row(layerCard,"Group pages",4);Ui.Size(nav,h:30,flexH:0);
                 Button(nav,"‹",()=>{layerCardPage--;BuildLayerCard();}).interactable=layerCardPage>0;
@@ -450,6 +474,13 @@ namespace ValheimNavigation
                 var pos=LayerPoint(point);string name=MapLayersView.Name(point.Kind);var pinType=LayerPinType(point.Kind);
                 CloseLayerCard();OpenEditor(null,pos,name,pinType);
             })).interactable=MapBridge.CanEdit;
+            Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
+                L("Mark depleted","Пометить исчерпанным","Als erschöpft markieren"),()=>LayerAction(point=>{
+                    if(point.State==ResourceState.Depleted)config.Layers.RestoreAvailability(point);
+                    else config.Layers.SetManual(point,true);
+                    if(!ResourceAvailability.Visible(point,config.LayerShowDepleted.Value))CloseLayerCard();
+                    else BuildLayerCard();
+                }),p.State==ResourceState.Depleted);
             Button(layerCard,L("Close","Закрыть","Schließen"),CloseLayerCard);
             if(Player.m_localPlayer!=null)UpdateLayerCardDistance(Player.m_localPlayer.transform.position);
         }

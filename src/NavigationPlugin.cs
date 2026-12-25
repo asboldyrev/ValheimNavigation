@@ -22,13 +22,14 @@ namespace ValheimNavigation
         private TrackingStore store;
         internal PinColorStore Colors { get; private set; }
         internal ObservedLayers Layers { get; private set; }
-        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved;
+        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted;
         internal ConfigEntry<bool>[] LayerKinds;
         internal ConfigEntry<int> LayerMarkerScale,LayerGroupRadius;
         private LayerObserver layerObserver;
         private string layerScope;
         internal int LayerMask=>LayerKinds==null?0:Enumerable.Range(0,LayerKinds.Length).Where(i=>LayerKinds[i].Value).Aggregate(0,(mask,i)=>mask|(1<<i));
         internal bool LayerApiAvailable=>layerObserver!=null&&layerObserver.Available;
+        internal bool LayerScopeCurrent=>!string.IsNullOrEmpty(layerScope)&&layerScope==GamePins.Scope();
         internal readonly TemporaryGoal<Vector3> Goal=new TemporaryGoal<Vector3>();
         private CompassView compass;
         private PinPicker picker;
@@ -68,11 +69,12 @@ namespace ValheimNavigation
             Colors=new PinColorStore(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","colors"),m=>Logger.LogWarning(m));
             LayersEnabled=Config.Bind("Layers","Enabled",false,"Collect and show locally observed resources.");
             LayerAllObserved=Config.Bind("Layers","Include unexplored",false,"Explicit opt-in: include observed objects behind map fog.");
+            LayerShowDepleted=Config.Bind("Layers","Show depleted",false,"Show depleted or manually marked observed resources.");
             LayerKinds=LayerCatalog.Definitions.Select(d=>Config.Bind("Layers",d.En,LayerCatalog.DefaultVisible(d.Kind))).ToArray();
             LayerMarkerScale=Config.Bind("Layers","Marker scale",100,new ConfigDescription("Observed layer marker size",new AcceptableValueRange<int>(75,150)));
             LayerGroupRadius=Config.Bind("Layers","Grouping radius",48,new ConfigDescription("Same-kind group radius in map UI units",new AcceptableValueRange<int>(32,120)));
             Layers=new ObservedLayers(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","layers"),m=>Logger.LogWarning(m));
-            layerObserver=new LayerObserver(m=>Logger.LogWarning(m));
+            layerObserver=new LayerObserver(this,m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
             worldMap=new WorldMapView(this,store,m=>Logger.LogWarning(m));
             registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
@@ -168,6 +170,6 @@ namespace ValheimNavigation
                 if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
             }
         }
-        private void OnDestroy(){store?.Flush();Colors?.Flush();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+        private void OnDestroy(){store?.Flush();Colors?.Flush();layerObserver?.Dispose();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
     }
 }

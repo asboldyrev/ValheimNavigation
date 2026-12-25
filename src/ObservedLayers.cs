@@ -67,10 +67,27 @@ namespace ValheimNavigation
         internal static IEnumerable<LayerKind> InCategory(LayerCategory category)=>Definitions.Where(d=>d.Category==category).Select(d=>d.Kind);
         internal static bool DefaultVisible(LayerKind kind)=>(int)kind<3;
     }
+    internal enum ResourceState { Unknown=0, Available=1, Picked=2, Depleted=3 }
+    internal static class ResourceAvailability
+    {
+        internal static bool SupportsAutomatic(LayerKind kind)
+        {
+            var category=LayerCatalog.Get(kind).Category;
+            return category==LayerCategory.Ore||category==LayerCategory.Plants||
+                kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile;
+        }
+        internal static bool Valid(ResourceState state)=>(int)state>=0&&(int)state<=3;
+        internal static bool Visible(ObservedPoint point,bool showDepleted)=>showDepleted||point.State!=ResourceState.Depleted;
+        internal static bool Inactive(ObservedPoint point)=>point.State==ResourceState.Picked||point.State==ResourceState.Depleted;
+    }
     internal sealed class ObservedPoint
     {
         internal readonly LayerKind Kind;
         internal readonly float X,Z;
+        internal ResourceState AutomaticState;
+        internal bool ManualDepleted;
+        internal long CheckedUtcTicks;
+        internal ResourceState State=>ManualDepleted?ResourceState.Depleted:AutomaticState;
         internal ObservedPoint(LayerKind kind,float x,float z){Kind=kind;X=x;Z=z;}
     }
     // Local spatial index; the 1m coordinate key also coalesces the intact
@@ -84,7 +101,7 @@ namespace ValheimNavigation
         private readonly Dictionary<string,ObservedPoint> points=new Dictionary<string,ObservedPoint>(StringComparer.Ordinal);
         private readonly Dictionary<long,List<ObservedPoint>> cells=new Dictionary<long,List<ObservedPoint>>();
         private string scope,path;
-        private bool dirty;
+        private bool dirty,stateDirty;
         internal ObservedLayers(string directory,Action<string> warn){this.directory=directory;this.warn=warn;}
         internal bool Ready=>path!=null;
         internal int Count=>points.Count;
@@ -106,13 +123,68 @@ namespace ValheimNavigation
         // Skull shell and brain can have slightly different transform origins.
         // Preserve the first known position rather than counting both as skulls.
         internal bool Observe(LayerKind kind,float x,float z)
+            =>Observe(kind,x,z,ResourceState.Unknown,out _);
+        internal bool Observe(LayerKind kind,float x,float z,ResourceState state,out ObservedPoint point)
         {
-            if(!Ready||!Valid(x)||!Valid(z))return false;
-            if(kind==LayerKind.Skull)
-                foreach(var old in Query(x-8,z-8,x+8,z+8))
-                    if(old.Kind==kind&&(old.X-x)*(old.X-x)+(old.Z-z)*(old.Z-z)<=64)return false;
-            if(!Insert(kind,x,z))return false;
-            dirty=true;Revision++;return true;
+            point=null;
+            if(!Ready||!LayerCatalog.Valid(kind)||!Valid(x)||!Valid(z)||!ResourceAvailability.Valid(state))return false;
+            string key=Key(kind,x,z);
+            bool added=false;
+            if(!points.TryGetValue(key,out point))
+            {
+                if(kind==LayerKind.Skull)
+                    foreach(var old in Query(x-8,z-8,x+8,z+8))
+                        if(old.Kind==kind&&(old.X-x)*(old.X-x)+(old.Z-z)*(old.Z-z)<=64){point=old;break;}
+                if(point==null)
+                {
+                    if(!Insert(kind,x,z))return false;
+                    point=points[key];dirty=true;Revision++;added=true;
+                }
+            }
+            if(state!=ResourceState.Unknown)SetAutomatic(point,state);
+            return added;
+        }
+        internal bool Contains(ObservedPoint p)=>Ready&&p!=null&&points.TryGetValue(Key(p.Kind,p.X,p.Z),out var actual)&&ReferenceEquals(p,actual);
+        internal bool SetAutomatic(ObservedPoint p,ResourceState state)
+        {
+            // Unknown is not evidence that a known resource changed state.
+            if(!Contains(p)||!ResourceAvailability.Valid(state)||state==ResourceState.Unknown||!ResourceAvailability.SupportsAutomatic(p.Kind))return false;
+            long now=DateTime.UtcNow.Ticks;
+            bool changed=p.AutomaticState!=state;
+            if(changed||p.CheckedUtcTicks==0||now-p.CheckedUtcTicks>=TimeSpan.TicksPerMinute*10||now<p.CheckedUtcTicks)
+            {
+                p.CheckedUtcTicks=now;stateDirty=true;
+            }
+            if(changed){p.AutomaticState=state;Revision++;}
+            return changed;
+        }
+        internal bool SetManual(ObservedPoint p,bool depleted)
+        {
+            if(!Contains(p)||p.ManualDepleted==depleted)return false;
+            p.ManualDepleted=depleted;stateDirty=true;Revision++;Flush();return true;
+        }
+        // Keep the original three-column TSV readable by older versions.
+        // Availability metadata is an independently atomic sidecar.
+        private void LoadStates()
+        {
+            string file=path+".state";
+            if(!File.Exists(file))return;
+            try
+            {
+                var culture=CultureInfo.InvariantCulture;
+                foreach(var line in File.ReadLines(file))
+                {
+                    var p=line.Split('\t');
+                    if(p.Length!=6||!int.TryParse(p[0],out int k)||!LayerCatalog.Valid((LayerKind)k)||
+                       !float.TryParse(p[1],NumberStyles.Float,culture,out float x)||!float.TryParse(p[2],NumberStyles.Float,culture,out float z)||
+                       !Valid(x)||!Valid(z)||!int.TryParse(p[3],out int status)||!ResourceAvailability.Valid((ResourceState)status)||
+                       !bool.TryParse(p[4],out bool manual)||!long.TryParse(p[5],out long ticks)||
+                       !points.TryGetValue(Key((LayerKind)k,x,z),out var point))continue;
+                    point.AutomaticState=ResourceAvailability.SupportsAutomatic(point.Kind)?(ResourceState)status:ResourceState.Unknown;
+                    point.ManualDepleted=manual;point.CheckedUtcTicks=ticks>=0&&ticks<=DateTime.MaxValue.Ticks?ticks:0;
+                }
+            }
+            catch(Exception e){warn("Cannot load observed availability: "+e.Message);}
         }
         internal IEnumerable<ObservedPoint> Query(float x0,float z0,float x1,float z1)
         {
@@ -132,7 +204,7 @@ namespace ValheimNavigation
         internal void Switch(string next)
         {
             if(scope==next)return;
-            Flush();scope=next;path=null;points.Clear();cells.Clear();dirty=false;Revision++;
+            Flush();scope=next;path=null;points.Clear();cells.Clear();dirty=stateDirty=false;Revision++;
             if(string.IsNullOrEmpty(next))return;
             try
             {
@@ -147,20 +219,34 @@ namespace ValheimNavigation
                     if(p.Length==3&&int.TryParse(p[0],out int k)&&float.TryParse(p[1],NumberStyles.Float,culture,out float x)&&float.TryParse(p[2],NumberStyles.Float,culture,out float z))
                         Insert((LayerKind)k,x,z);
                 }
+                LoadStates();
             }
             catch(Exception e){path=null;points.Clear();cells.Clear();warn("Observed layer storage unavailable: "+e.Message);}
         }
         internal void Flush()
         {
-            if(!dirty||path==null)return;
+            if((!dirty&&!stateDirty)||path==null)return;
             try
             {
-                var culture=CultureInfo.InvariantCulture;string tmp=path+".tmp";
-                File.WriteAllLines(tmp,points.Values.Select(p=>((int)p.Kind).ToString(culture)+"\t"+p.X.ToString("R",culture)+"\t"+p.Z.ToString("R",culture)));
-                if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
-                dirty=false;
+                var culture=CultureInfo.InvariantCulture;
+                string Coordinates(ObservedPoint p)=>((int)p.Kind).ToString(culture)+"\t"+p.X.ToString("R",culture)+"\t"+p.Z.ToString("R",culture);
+                if(dirty)
+                {
+                    WriteAtomic(path,points.Values.Select(Coordinates));dirty=false;
+                }
+                if(stateDirty)
+                {
+                    WriteAtomic(path+".state",points.Values.Where(p=>p.AutomaticState!=ResourceState.Unknown||p.ManualDepleted)
+                        .Select(p=>Coordinates(p)+"\t"+((int)p.AutomaticState).ToString(culture)+"\t"+p.ManualDepleted+"\t"+p.CheckedUtcTicks.ToString(culture)));
+                    stateDirty=false;
+                }
             }
             catch(Exception e){warn("Cannot save observed layers: "+e.Message);}
+        }
+        private static void WriteAtomic(string file,IEnumerable<string> lines)
+        {
+            string tmp=file+".tmp";File.WriteAllLines(tmp,lines);
+            if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
         }
     }
 }
