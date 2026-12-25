@@ -240,6 +240,14 @@ static class Program
             resources.Switch(null);
         }
         finally{if(Directory.Exists(availabilityDir))Directory.Delete(availabilityDir,true);}
+        Check(FarmSectorMath.HalfSize*2==64,"farm sector width");
+        Check(FarmSectorMath.Fresh(100,90)&&FarmSectorMath.Fresh(100,75),"fresh farm stats");
+        Check(!FarmSectorMath.Fresh(100,74)&&!FarmSectorMath.Fresh(100,0)&&!FarmSectorMath.Fresh(100,101),"stale or invalid farm stats rejected");
+        Check(!FarmSectorMath.Fresh(float.NaN,90)&&!FarmSectorMath.Fresh(100,float.PositiveInfinity),"nonfinite farm reply rejected");
+        Check(FarmSectorMath.Valid(-1000,1000)&&!FarmSectorMath.Valid(1001,0),"farm sector bounds");
+        Check(FarmSectorMath.TryLoaded("yes",out bool loadedFarm)&&loadedFarm,"loaded sector");
+        Check(FarmSectorMath.TryLoaded("pending",out loadedFarm)&&!loadedFarm,"pending sector");
+        Check(!FarmSectorMath.TryLoaded("unknown",out loadedFarm),"unknown state rejected");
         Console.WriteLine("Navigation tests passed.");
     }
 }

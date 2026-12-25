@@ -115,3 +115,9 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Reversible manual exhausted flags, restore action, last check time and status on object cards.
 - Show depleted filter in layer browser; dim inactive groups. Separate backward-compatible state sidecar.
 - Keep unknown states for skull/root/locations without reliable quantity evidence.
+
+## 0.4.5 (experimental)
+
+- Optional FarmChunkClient 0.7.4 sector layer, passive green loaded / amber pending boundaries and fill; no extra map pins or RPCs.
+- Freshness, connection and exploration checks; missing/disabled/stale provider data hides the overlay.
+- Independent persistent toggle in layer browser; preserve existing FarmChunk pins and compass tracking.

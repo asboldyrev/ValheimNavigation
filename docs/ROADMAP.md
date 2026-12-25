@@ -39,3 +39,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 0.4.3 author confirmed runtime checks successful. Ordinary map-pin filter persistence across sessions is deferred pending vanilla comparison and demonstrated need; no implementation change.
 
 0.4.4 adds conservative resource availability, manual exhausted/restore, and last-check metadata. Runtime validation remains necessary for destruction events and all catalog types. Next: FarmChunk layer integration, then seed data research. Ordinary pin filter persistence remains deferred.
+
+0.4.4 author runtime checks were generally successful (regrowth not individually confirmed). 0.4.5 adds an optional passive FarmChunk sector overlay using the existing client statistics snapshot. Next: investigate local seed-based location prediction in 0.5.0. Deferred priorities and ordinary filter persistence remain unimplemented.
