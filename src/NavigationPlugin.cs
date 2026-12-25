@@ -17,6 +17,8 @@ namespace ValheimNavigation
         internal ConfigEntry<int> Scale, Width, Offset, Fov, Range, MarkerScale;
         internal ConfigEntry<bool> FarmPins;
         private FarmPinSource farmSource;
+        internal FarmSectorSource FarmSectors { get; private set; }
+        internal ConfigEntry<bool> LayerFarmSectors;
         internal ConfigEntry<PinMode> Mode;
         private ModRegistration registration;
         private TrackingStore store;
@@ -59,6 +61,8 @@ namespace ValheimNavigation
             FarmPins=Config.Bind("Map","Include FarmChunk pins",true,"Include last observed temporary farm pins from optional FarmChunkClient.");
             MarkerScale=Int("Marker scale",100,75,150);
             farmSource=new FarmPinSource(m=>Logger.LogWarning(m));
+            FarmSectors=new FarmSectorSource(m=>Logger.LogWarning(m));
+            LayerFarmSectors=Config.Bind("Layers","FarmChunk sectors",false,"Show server-reported FarmChunk sector outlines when fresh statistics are available.");
             Scale=Int("Relative scale",100,60,150);Width=Int("Width",620,360,900);
             Offset=Int("Top offset",16,0,350);Fov=Int("Angular span",120,60,180);Range=Int("Range metres",2000,100,10000);
             Mode=Config.Bind("Compass","Pin mode",PinMode.Selected);
@@ -137,12 +141,13 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){layerScope=scope;Layers.Switch(scope);layerObserver.Reset();}pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
+                    FarmSectors.Refresh(LayersEnabled.Value&&LayerFarmSectors.Value&&EnhancedMap.Value&&GamePins.Large);
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 layerObserver.Tick(Layers,player.transform.position,LayersEnabled.Value,LayerAllObserved.Value);

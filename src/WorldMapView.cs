@@ -29,6 +29,10 @@ namespace ValheimNavigation
         private readonly MapGoalView goalView=new MapGoalView();
         private readonly MapLayersView layersView=new MapLayersView();
         private RectTransform layersPanel,layerCard,layerScrim;
+        private readonly FarmSectorView farmSectorView=new FarmSectorView();
+        private TextMeshProUGUI farmSectorStatus;
+        private bool farmSectorWarned;
+        private bool ShowFarmSectorControl=>!expandedLayerCategory.HasValue&&config.FarmSectors.Installed;
         private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked;
         private Button layerDepletionButton;
         private ObservedPoint[] layerSelection,layerPress;
@@ -51,7 +55,7 @@ namespace ValheimNavigation
         private string layersKey="";
         private LayerCategory? expandedLayerCategory;
         private int layerPage;
-        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-4*30-6*PanelGap)/(30+PanelGap)),1,8);
+        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-4*30-6*PanelGap-(ShowFarmSectorControl?30+24+2*PanelGap:0))/(30+PanelGap)),1,8);
         private void LayerPageReset(){layerPage=0;layersKey="";}
         private void ToggleLayerCategory(LayerCategory category)
         {
@@ -214,7 +218,7 @@ namespace ValheimNavigation
         private void Border()=>U.Frame(canvas.Root,"Map frame",area);
         private void BuildFrame()
         {
-            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=null;layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();farmSectorView.ForgetView();farmSectorStatus=null;layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=null;layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -270,10 +274,10 @@ namespace ValheimNavigation
             try
             {
                 bool enabled=config.LayersEnabled.Value;
-                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+expandedLayerCategory+"|"+layerPage+"|"+LayerPageRows;
+                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+expandedLayerCategory+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value;
                 if(layersKey!=key)
                 {
-                    layersKey=key;Remove(ref layersPanel);layersStatus=null;
+                    layersKey=key;Remove(ref layersPanel);layersStatus=farmSectorStatus=null;
                     U.ApplyAppearance(layersButton,layersOpen?ButtonAppearance.Selected:ButtonAppearance.Normal);
                     Ui.Set(layersButton.GetComponentInChildren<TextMeshProUGUI>(),(layersOpen?"− ":"+ ")+L("Map layers","Слои карты","Kartenebenen"));
                     U.ApplyAppearance(layersMaster,enabled?ButtonAppearance.Selected:ButtonAppearance.Normal);
@@ -287,7 +291,7 @@ namespace ValheimNavigation
                         layerPage=Mathf.Clamp(layerPage,0,pages-1);
                         int rows=Math.Min(pageSize,count-layerPage*pageSize);
                         int extra=expandedLayerCategory.HasValue?1:0;
-                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+3).Concat(new[]{24f}).ToArray());
+                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+3+(ShowFarmSectorControl?1:0)).Concat(ShowFarmSectorControl?new[]{24f,24f}:new[]{24f}).ToArray());
                         layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-h,InfoWidth,h);
                         if(expandedLayerCategory.HasValue)
                         {
@@ -310,6 +314,13 @@ namespace ValheimNavigation
                             var toggle=Button(row,active==categoryKinds.Length?"✓":active==0?"○":"−",()=>ToggleLayerCategory(cat),active>0);
                             Ui.Size((RectTransform)toggle.transform,w:32,flexW:0);toggle.interactable=enabled;
                             Button(row,"+ "+MapLayersView.CategoryName(cat)+" "+active+"/"+categoryKinds.Length,()=>{expandedLayerCategory=cat;LayerPageReset();});
+                        }
+                        if(ShowFarmSectorControl)
+                        {
+                            Button(layersPanel,(config.LayerFarmSectors.Value?"✓ ":"○ ")+L("FarmChunk sectors","Сектора FarmChunk","FarmChunk-Sektoren"),
+                                ()=>{config.LayerFarmSectors.Value=!config.LayerFarmSectors.Value;config.FarmSectors.Refresh(config.LayerFarmSectors.Value&&config.LayersEnabled.Value);layersKey="";},
+                                config.LayerFarmSectors.Value).interactable=enabled;
+                            farmSectorStatus=Text(layersPanel,"",TextRole.Caption,Tone.Muted,24);U.FitLabel(farmSectorStatus);
                         }
                         var nav=U.Row(layersPanel,"Layer pages",4);Ui.Size(nav,h:30,flexH:0);
                         Button(nav,"‹",()=>{layerPage=Math.Max(0,layerPage-1);layersKey="";}).interactable=layerPage>0;
@@ -338,6 +349,36 @@ namespace ValheimNavigation
             {
                 layersView.Hide();
                 if(!observedLayerWarned){observedLayerWarned=true;warn("Observed map layers: "+e);}
+            }
+        }
+        private void UpdateFarmSectors()
+        {
+            try
+            {
+                bool enabled=config.LayersEnabled.Value&&config.LayerFarmSectors.Value;
+                var source=config.FarmSectors;
+                if(enabled)farmSectorView.Render(canvas.Root,area,factor,source,config.LayerAllObserved.Value);
+                else farmSectorView.Hide();
+                if(farmSectorStatus==null)return;
+                string status;
+                if(!enabled)status=L("Sector layer off","Слой секторов выключен","Sektorebene aus");
+                else switch(source.Status)
+                {
+                    case FarmSectorStatus.Ready:
+                        int loaded=source.Sectors.Count(s=>s.Loaded);
+                        status=L("Loaded: ","Загружено: ","Geladen: ")+loaded+" · "+L("Pending: ","Ожидают: ","Warten: ")+(source.Sectors.Count-loaded);
+                        break;
+                    case FarmSectorStatus.Stale:status=L("Statistics stale","Статистика устарела","Statistik veraltet");break;
+                    case FarmSectorStatus.Disabled:status=L("Statistics disabled / denied","Статистика недоступна","Statistik deaktiviert");break;
+                    case FarmSectorStatus.Waiting:status=L("Waiting for statistics","Ожидание статистики","Warte auf Statistik");break;
+                    default:status=L("FarmChunk unavailable","FarmChunk недоступен","FarmChunk nicht verfügbar");break;
+                }
+                Ui.Set(farmSectorStatus,status);
+            }
+            catch(Exception e)
+            {
+                farmSectorView.Hide();
+                if(!farmSectorWarned){farmSectorWarned=true;warn("FarmChunk map sector overlay: "+e.Message);}
             }
         }
         private void CloseLayerCard()
@@ -921,6 +962,7 @@ namespace ValheimNavigation
                 TickMeasure(OverControls());
                 TickGoal(OverControls(),player);
                 UpdateLayers();
+                UpdateFarmSectors();
                 TickLayerCard(player);
                 if(layerScrim!=null)layerScrim.SetAsLastSibling();
                 if(layerCard!=null)layerCard.SetAsLastSibling();
@@ -936,7 +978,7 @@ namespace ValheimNavigation
             CloseLayerCard();
             if(editing)CloseEditor();
             if(toolMode!=0)CloseTool();
-            StopMeasure();goalView.Hide();layersView.Hide();UpdateGoalButtons();
+            StopMeasure();goalView.Hide();layersView.Hide();farmSectorView.Hide();UpdateGoalButtons();
             lastCursor=null;copiedPoint=null;copiedUntil=0;canvas?.Visible(false);pinScale.Restore();pinColors.Restore();worldHud.Restore();mapLayer.Restore();chrome.Restore();
             if(!config.EnhancedMap.Value||Player.m_localPlayer==null||Minimap.instance==null||broken)ResetFilters();
         }
