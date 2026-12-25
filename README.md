@@ -4,13 +4,65 @@ A client-side navigation toolkit for Valheim: a configurable compass, enhanced w
 
 ## Features
 
-- **Compass:** camera or player heading, cardinal directions, optional azimuth, saved-pin icons, names and horizontal distances. Choose tracked pins, all available pins or none. Adjust size, width, offset, angular span and distance.
-- **Enhanced world map:** player and cursor X/Z coordinates, copy controls, category filters, pin list, search by name, coordinate jump, zoom and centering.
-- **Pin editor:** create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Native pin format, fog and cartography are preserved.
-- **Navigation tools:** straight-line distance ruler and one temporary destination, including direction and distance on the compass.
-- **Optional resource layers:** 27 types across ores, special resources, plants, dungeons, settlements, spawners and landmarks. Individual filters, native icons, configurable grouping and object cards.
-- **Availability tracking:** last-known status and check time for supported resources, manual depleted/restore actions, optional display of exhausted resources.
-- **Optional FarmChunk integration:** existing farm pins in the list and compass; 64 × 64 m sector outlines (green for loaded, amber for pending) when fresh server statistics are available.
+### Compass
+
+Camera or player heading, cardinal directions, optional azimuth, saved-pin icons, names and horizontal distances. Choose tracked pins, all available pins or none. Adjust size, width, offset, angular span and distance.
+
+![Compass with tracked pins and distances](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/01-compass.webp)
+
+### Enhanced world map
+
+Player and cursor X/Z coordinates, copy controls, category filters, pin list, search by name, coordinate jump, zoom and centering. The native map texture, fog and cartography are preserved.
+
+![Enhanced world map and pin list](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/02-world-map.webp)
+
+### Pin editor and search
+
+Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name and center the map on them.
+
+![Standard pin editor with colors and tracking](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/03-pin-editor.webp)
+
+![Pin search results](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/09-pin-search.webp)
+
+### Navigation tools
+
+Jump to X/Z coordinates, measure straight-line distances with a map ruler, or choose a temporary destination. The compass shows the direction and distance to your temporary goal, including an edge indicator when it is outside the visible compass range.
+
+![Coordinate navigation dialog](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/10-coordinate-navigation.webp)
+
+![Straight-line distance measurement](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/04-distance-measurement.webp)
+
+![Temporary destination on the world map](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/05b-goal-map.webp)
+
+![Temporary destination on the compass](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/05-temporary-goal.webp)
+
+### Optional resource layers
+
+27 types across ores, special resources, plants, dungeons, settlements, spawners and landmarks. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
+
+![Observed resources and category filters](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/06-map-layers.webp)
+
+### Object details and availability
+
+Inspect individual members of a resource group, copy coordinates, center the map, set a temporary goal or create a standard pin. Supported resources show last-known availability and check time. Mark depleted objects manually or restore them; exhausted objects can be hidden or shown.
+
+![Resource group details and availability](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/07-resource-card.webp)
+
+### Optional FarmChunk integration
+
+Existing farm pins in the list and compass; 64 × 64 m sector outlines (green for loaded, amber for pending) when fresh server statistics are available.
+
+![Loaded FarmChunk sector outline](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/08-farmchunk-integration.webp)
+
+### Settings and customization
+
+Configure compass appearance, target behavior, world map scaling, observed resource layers and hotkeys through the integrated ValheimModCore settings menu. Changes apply immediately. Settings are grouped by purpose in version 1.0.0.
+
+![Compass appearance settings](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/11-settings-compass.webp)
+
+![Compass target settings](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/12-settings-compass-targets.webp)
+
+More settings screenshots: [World map](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/13-settings-world-map.webp) · [Observed map layers and hotkeys](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/14-settings-layers-hotkeys.webp).
 
 ## Installation
 
@@ -20,7 +72,7 @@ Client-side only: no Navigation server installation is required. FarmChunkClient
 
 ## Quick start
 
-Open Escape → Mod settings → ValheimNavigation. Settings are organized into Compass, Compass targets, World map, Map layers and Hotkeys. Existing config keys are retained when upgrading from experimental versions.
+Open Escape → Mod settings → ValheimNavigation. Settings are organized into Compass, Compass targets, World map, Observed map layers and Hotkeys. Existing config keys are retained when upgrading from experimental versions.
 
 - Open the large map and expand the pin list to select compass targets.
 - Double-click empty terrain to create a standard pin in the enhanced editor.
@@ -45,7 +97,7 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 [Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.0.0/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
-MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI.
+MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay from the tested development build and the updated 1.0.0 settings menu.
 
 ## Русский
 
