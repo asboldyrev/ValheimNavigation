@@ -4,7 +4,7 @@
 - 0.2.0: native large-map UI, coordinates of player and cursor, standard categories and pin editor; retain vanilla map and shared-pin data.
 - 0.3.0: search, coordinates navigation, distance measuring and temporary targets. Permanent pin priority deferred.
 - 0.4.0: optional local map layers from observed objects. Default off, explored-territory filtering by actual map exploration, not loaded chunks.
-- Next: stabilization and release preparation of the existing features. Seed-based location prediction is deferred, not a prerequisite for release.
+- 1.0.0: first public release package after author gameplay testing of 0.4.5; settings organization and documentation only. Seed prediction remains deferred.
 
 Keep vanilla pin format and cartography compatible. Additional styling/metadata remains local. No new custom pin IDs in vanilla save format. Preserve FarmChunkClient's existing temporary pins on vanilla map; optional sector overlay implemented in 0.4.5, no hard dependency or changes to FarmChunkClient. Core remains unchanged.
 
@@ -44,4 +44,6 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 
 0.4.4 author runtime checks were generally successful (regrowth not individually confirmed). 0.4.5 adds an optional passive FarmChunk sector overlay using the existing client statistics snapshot. Seed-based location prediction is now deferred. Deferred priorities and ordinary filter persistence remain unimplemented.
 
-0.4.5 author confirmed runtime checks successful. No further feature is mandatory in the original roadmap. Proposed next milestone: stabilization, performance and compatibility review, documentation and packaging, then a public release after author approval. Version numbering and release timing remain to be agreed. All three deferred ideas remain unimplemented.
+0.4.5 author confirmed runtime checks successful. No further feature is mandatory in the original roadmap. Author approved first public release preparation without a separate optimization phase. Cross-PC performance feedback and compatibility reports will guide follow-up work. All three deferred ideas remain unimplemented.
+
+1.0.0 preserves all tested runtime features and configuration keys; settings labels/order, public documentation and packaging updated. Thunderstore upload is a separate manual step. No deferred features implemented.

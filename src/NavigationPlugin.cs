@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","0.4.5")]
+    [BepInPlugin(Guid,"ValheimNavigation","1.0.0")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -84,37 +84,37 @@ namespace ValheimNavigation
             registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
             var s=registration.AddSection(()=>L("Compass","Компас","Kompass"));
             s.AddToggle(Show,()=>L("Show compass","Показывать компас","Kompass anzeigen"));
-            s.AddToggle(CameraHeading,()=>L("Follow camera","Направление камеры","Kamerarichtung"));
+            s.AddToggle(CameraHeading,()=>L("Follow camera direction","Следовать направлению камеры","Kamerarichtung folgen"));
             s.AddToggle(Degrees,()=>L("Show azimuth","Показывать азимут","Azimut anzeigen"));
-            s.AddSlider(Scale,()=>L("Relative scale","Относительный масштаб","Relative Größe"),60,150,v=>v+"%");
+            s.AddSlider(Scale,()=>L("Compass scale","Масштаб компаса","Kompassgröße"),60,150,v=>v+"%");
             s.AddSlider(Width,()=>L("Width","Ширина","Breite"),360,900,v=>v+" px");
             s.AddSlider(Offset,()=>L("Top offset","Отступ сверху","Oberer Abstand"),0,350,v=>v+" px");
             s.AddSlider(Fov,()=>L("Angular span","Угловой охват","Winkelbereich"),60,180,v=>v+"°");
-            s=registration.AddSection(()=>L("Map pins","Метки карты","Kartenmarkierungen"));
-            s.AddChoice(Mode,()=>L("Pin mode","Режим меток","Markierungsmodus"),new[]{PinMode.Selected,PinMode.All,PinMode.None},v=>v==PinMode.Selected?L("Selected","Выбранные","Ausgewählte"):v==PinMode.All?L("All available pins","Все доступные","Alle verfügbaren"):L("None","Без меток","Keine"));
-            s.AddToggle(FarmPins,()=>L("Include FarmChunk pins","Показывать метки ферм","Farmmarkierungen einbeziehen"));
-            s.AddSlider(MarkerScale,()=>L("Marker and label scale","Размер меток и подписей","Größe der Markierungen und Beschriftungen"),75,150,v=>v+"%");
-            s.AddToggle(Names,()=>L("Show names","Показывать названия","Namen anzeigen"));
-            s.AddToggle(Distances,()=>L("Show distances","Показывать расстояния","Entfernungen anzeigen"));
+            s.AddSlider(MarkerScale,()=>L("Compass marker scale","Размер меток компаса","Größe der Kompassmarkierungen"),75,150,v=>v+"%");
+            s=registration.AddSection(()=>L("Compass targets","Цели компаса","Kompassziele"));
+            s.AddChoice(Mode,()=>L("Compass target mode","Режим целей компаса","Kompasszielmodus"),new[]{PinMode.Selected,PinMode.All,PinMode.None},v=>v==PinMode.Selected?L("Selected","Выбранные","Ausgewählte"):v==PinMode.All?L("All available pins","Все доступные","Alle verfügbaren"):L("None","Без меток","Keine"));
+            s.AddToggle(Names,()=>L("Show target names","Названия целей","Zielnamen anzeigen"));
+            s.AddToggle(Distances,()=>L("Show target distances","Расстояния до целей","Zielentfernungen anzeigen"));
             s.AddToggle(Checked,()=>L("Show crossed-out pins","Показывать зачёркнутые метки","Abgehakte Markierungen"));
             s.AddToggle(Fade,()=>L("Fade distant pins","Затухание дальних меток","Entfernte Markierungen verblassen"));
-            s.AddSlider(Range,()=>L("Maximum distance","Максимальное расстояние","Maximale Entfernung"),100,10000,v=>v+" m");
+            s.AddSlider(Range,()=>L("Maximum target distance","Максимальная дальность целей","Maximale Zielentfernung"),100,10000,v=>v+" m");
             s=registration.AddSection(()=>L("World map","Карта мира","Weltkarte"));
             s.AddToggle(EnhancedMap,()=>L("Enhanced map interface","Новый интерфейс карты","Erweiterte Kartenoberfläche"));
             s.AddSlider(MapScale,()=>L("Map controls scale","Масштаб интерфейса карты","Größe der Kartenbedienelemente"),65,150,v=>v+"%");
             s.AddSlider(MapIconScale,()=>L("Map pin icon size","Размер иконок карты","Größe der Kartensymbole"),PinScaleMath.Min,PinScaleMath.Max,v=>v+"%");
             s.AddSlider(MapNameScale,()=>L("Map pin name size","Размер названий меток карты","Größe der Kartenbeschriftungen"),PinScaleMath.Min,PinScaleMath.Max,v=>v+"%");
-            s.AddToggle(MapPicker,()=>L("Map tracking panel","Панель целей на карте","Zielliste auf Karte"));
+            s.AddToggle(MapPicker,()=>L("Map pin list","Список меток на карте","Markierungsliste auf Karte"));
+            s.AddToggle(FarmPins,()=>L("Include farm pins in list and compass","Метки ферм в списке и компасе","Farmmarkierungen in Liste und Kompass"));
             s=registration.AddSection(()=>L("Observed map layers","Слои карты","Beobachtete Kartenebenen"));
             s.AddToggle(LayersEnabled,()=>L("Collect and show resources","Собирать и показывать ресурсы","Ressourcen erfassen und anzeigen"));
-            s.AddToggle(LayerAllObserved,()=>L("Include unexplored areas","Включая за туманом войны","Auch unerforschte Gebiete"));
+            s.AddToggle(LayerAllObserved,()=>L("Include loaded objects behind fog","Объекты за туманом войны","Geladene Objekte hinter Nebel"));
             s.AddSlider(LayerMarkerScale,()=>L("Layer marker size","Размер обозначений слоёв","Größe der Ebenensymbole"),75,150,v=>v+"%");
-            s.AddSlider(LayerGroupRadius,()=>L("Layer grouping radius","Радиус объединения слоёв","Gruppierungsradius"),32,120,v=>v+" px");
+            s.AddSlider(LayerGroupRadius,()=>L("Layer grouping radius","Радиус объединения слоёв","Gruppierungsradius"),32,120,v=>v+"");
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 0.4.5 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 1.0.0 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 — first public release
+
+- Includes the author-tested 0.4.5 feature set: compass, enhanced map, pin tools, ruler, temporary goals, observed resource layers and optional FarmChunk integration.
+- Reorganize Core settings into clear compass appearance, compass targets, map, layers and hotkeys sections; preserve all configuration keys, values and defaults.
+- Replace development-only README with public installation, usage and limitations documentation.
+- No new gameplay features, server changes or storage migrations. Cross-PC performance and all mod combinations are not yet benchmarked.
+
 ## 0.1.0 (experimental)
 
 Native compass, local saved-pin tracking, vanilla-map picker, Core settings and optional hotkeys, math and storage tests. Not a public release.

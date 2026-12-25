@@ -1,8 +1,8 @@
 {
   "name": "ValheimNavigation",
-  "version_number": "0.4.5",
-  "website_url": "https://github.com/asboldyrev/ValheimNavigation",
-  "description": "Experimental native compass, enhanced world map and local map-pin tracking. Client-only, powered by ValheimModCore.",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/asboldyrev/ValheimNavigation/tree/release/1.0.0",
+  "description": "Customizable compass, enhanced world map, coordinates, pin management, temporary goals and optional resource layers. Client-only, powered by ValheimModCore.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
     "asboldyrev-ValheimModCore-0.2.1"
