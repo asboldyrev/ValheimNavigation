@@ -4,9 +4,9 @@
 - 0.2.0: native large-map UI, coordinates of player and cursor, standard categories and pin editor; retain vanilla map and shared-pin data.
 - 0.3.0: search, coordinates navigation, distance measuring and temporary targets. Permanent pin priority deferred.
 - 0.4.0: optional local map layers from observed objects. Default off, explored-territory filtering by actual map exploration, not loaded chunks.
-- 0.5.0: investigate local seed-based location prediction. Distinguish predicted and observed data; whole-world mode opt-in. No required server plugin, external seed upload or world mutations. Seed may not be available on multiplayer clients; allow manual input if feasible.
+- Next: stabilization and release preparation of the existing features. Seed-based location prediction is deferred, not a prerequisite for release.
 
-Keep vanilla pin format and cartography compatible. Additional styling/metadata remains local. No new custom pin IDs in vanilla save format. Preserve FarmChunkClient's existing temporary pins on vanilla map; future optional layer integration, no hard dependency or changes to FarmChunkClient now. Core remains unchanged.
+Keep vanilla pin format and cartography compatible. Additional styling/metadata remains local. No new custom pin IDs in vanilla save format. Preserve FarmChunkClient's existing temporary pins on vanilla map; optional sector overlay implemented in 0.4.5, no hard dependency or changes to FarmChunkClient. Core remains unchanged.
 
 SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and MapCoordinatesDisplay are functional references. No third-party mod DLL dependencies.
 
@@ -28,6 +28,8 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 
 - **Remember ordinary map-pin category filters across game sessions:** author observed that ordinary pin categories reset to enabled on re-entry. First verify vanilla behavior on the current game version. If vanilla also resets filters, consider an optional setting with vanilla behavior as the default and persistent local per-world/character category visibility as the alternative. If the reset is a regression relative to vanilla, investigate it separately as a bug. Do not change runtime behavior or add settings now; revisit only if practical gameplay demonstrates a need. This is separate from the already persistent observed-layer filters.
 
+- **Seed-based world prediction / generated-location import:** deferred by the author after successful 0.4.5 runtime tests. Investigate only if needed later. Generation accuracy for existing worlds across game updates and performance impact remain unresolved; the current X/Z coordinate navigation and ordinary online world maps are sufficiently convenient. Any future implementation must keep predicted/imported data separate from observed data, remain opt-in, avoid world mutations or mandatory server changes, and demonstrate bounded CPU/memory usage before release. No implementation or assigned release version for now.
+
 0.4.0 first pass implements opt-in observed copper/root/skull layers, local persistence, explored-only filtering and basic display grouping. Next: broaden resource catalog, object details, verified depletion handling, and FarmChunk integration. Permanent pin priority remains deferred.
 
 0.4.1 is a corrective iteration: skull discovery, marker motion and grouping, enhanced pin creation. Broader resource catalog remains next after in-game verification.
@@ -40,4 +42,6 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 
 0.4.4 adds conservative resource availability, manual exhausted/restore, and last-check metadata. Runtime validation remains necessary for destruction events and all catalog types. Next: FarmChunk layer integration, then seed data research. Ordinary pin filter persistence remains deferred.
 
-0.4.4 author runtime checks were generally successful (regrowth not individually confirmed). 0.4.5 adds an optional passive FarmChunk sector overlay using the existing client statistics snapshot. Next: investigate local seed-based location prediction in 0.5.0. Deferred priorities and ordinary filter persistence remain unimplemented.
+0.4.4 author runtime checks were generally successful (regrowth not individually confirmed). 0.4.5 adds an optional passive FarmChunk sector overlay using the existing client statistics snapshot. Seed-based location prediction is now deferred. Deferred priorities and ordinary filter persistence remain unimplemented.
+
+0.4.5 author confirmed runtime checks successful. No further feature is mandatory in the original roadmap. Proposed next milestone: stabilization, performance and compatibility review, documentation and packaging, then a public release after author approval. Version numbering and release timing remain to be agreed. All three deferred ideas remain unimplemented.
