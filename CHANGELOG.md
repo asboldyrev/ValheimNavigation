@@ -1,34 +1,25 @@
 # Changelog
 
-## 1.1.4 — experimental
+## 1.1.4 — public update
 
-- Add a compact, separately hideable six-color legend below the native minimap, using the same marker colors. It follows the minimap screen bounds and never intercepts input.
-- Shift+left click on a visible saved map pin opens the existing editor (information for read-only pins); normal clicks retain native behavior. Shift prioritizes pins over resource markers; Alt+left click always selects the resource. Modified drags and invalidated targets do not edit or cross out pins.
+Includes the author-tested 1.1.0–1.1.4 development series.
 
-## 1.1.3 — experimental
+### Resource layers and filters
+- Expand the observed catalog to 61 active object types, with plants, berries, mushrooms, ores and other resources from the Ashlands, Deep North and earlier biomes.
+- Browse resource layers by biome (default) or by type. Shared resources retain a single visibility toggle; the global Storage group is available in both views.
+- Add wild beehives, mountain chests as possible onion seed sources, Poteitr crops, northern seed barrels, other fixed loot chests and barrels, loot crates and ancient pots. Seed-source markers do not guarantee loot contents. Player-built storage, mobile cargo, buried treasure and retired tree layers are excluded.
+- Confirmed destruction can mark loot crates and ancient pots depleted. Contents of openable chests and barrels are not inspected.
+- Preserve existing config keys, the local coordinate/state file format and layer IDs; the retired tree IDs remain reserved. New types are hidden by default. Collection remains locally observed and explored-only by default.
 
-- Add a single opt-in minimap resource overlay using the same selected layer types, exploration and depleted filters as the large map. Six compact category colors, automatic zoom-dependent clustering and mixed-color sectors; no labels or extra vanilla pins.
-- Draw a passive batched overlay over the native minimap, below its existing markers, with indexed local resource queries and throttled regrouping. No new resource scans or network changes.
+### Minimap
+- Add an optional resource overlay with six category colors, automatic zoom-dependent grouping, mixed-color circles and faded inactive sectors. The minimap follows the same selected resource types, exploration and depleted filters as the world map.
+- Add a compact separately hideable six-color legend beneath the minimap. The markers are opt-in and do not create native pins, labels, additional scans or network requests.
 
-## 1.1.2 — experimental
+### Pin management
+- Search results now support tracking and the same edit/info actions as the pin list. Saving or cancelling returns to the current search.
+- Shift+left click a visible saved native pin to open its editor (information for read-only pins). Normal clicks retain native behavior. Shift prioritizes pins over resource markers; Alt+left click selects resources underneath overlapping pins. Modified drags and invalidated targets do not edit or cross out pins.
 
-- Add a single cross-biome Storage group to both layer browsers, including the existing mountain seed chests and northern seed barrels without changing their IDs or config keys.
-- Add four independently selectable world-loot layers: other chests, other barrels, crates and ancient pots. Player storage, moving cargo and buried treasure are excluded; openable contents are never inspected. Confirmed destruction of crates and pots can mark them depleted.
-- Preserve the local/explored observation scope, existing coordinate/state format and opt-in visibility of new layers.
-
-## 1.1.1 — experimental
-
-- Add wild beehives (not player-built hives), mountain loot chests as possible onion seed sources, and cultivated Poteitr plants.
-- The existing northern granary barrel layer now identifies both oat and Poteitr seeds. Its original settings key and observed ID are preserved; loot contents are not inspected or guaranteed.
-- Retire the two tree layers; their IDs remain reserved and previous tree observations are ignored. Other existing observations are unaffected.
-
-## 1.1.0 — experimental
-
-- Search results use the same track and edit/info actions as the map pin list. Return to the current search after saving or cancelling edits.
-- 29 additional observed types, prioritizing plants and resources in the Ashlands and Deep North, with additional earlier-biome plants and selected locations.
-- Browse layers by biome (default) or traditional resource type; resources common to several biomes retain a shared toggle.
-- Expand the layer visibility mask to 64 bits, preserving IDs 0–26, configuration names and the existing observed coordinate/state file format. New types are off by default. Dense tree observations are opt-in, collected only while the tree layer is enabled.
-- Resource detection still uses only locally instantiated objects; granaries are source locations, not confirmed loot contents.
+Client-side only; existing dependency versions are unchanged. Author gameplay testing was successful. The public README includes the minimap screenshot; not every resource variant or third-party HUD layout has been independently tested.
 
 ## 1.0.0 — first public release
 

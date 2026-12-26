@@ -1,6 +1,6 @@
 # ValheimNavigation
 
-A client-side navigation toolkit for Valheim: a configurable compass, enhanced world map, pin management and optional resource layers. Built on ValheimModCore.
+A client-side navigation toolkit for Valheim: a configurable compass, enhanced world map, pin management, and optional resource layers on the world map and minimap. Built on ValheimModCore.
 
 ## Features
 
@@ -8,63 +8,67 @@ A client-side navigation toolkit for Valheim: a configurable compass, enhanced w
 
 Camera or player heading, cardinal directions, optional azimuth, saved-pin icons, names and horizontal distances. Choose tracked pins, all available pins or none. Adjust size, width, offset, angular span and distance.
 
-![Compass with tracked pins and distances](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/01-compass.webp)
+![Compass with tracked pins and distances](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/01-compass.webp)
 
 ### Enhanced world map
 
 Player and cursor X/Z coordinates, copy controls, category filters, pin list, search by name, coordinate jump, zoom and centering. The native map texture, fog and cartography are preserved.
 
-![Enhanced world map and pin list](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/02-world-map.webp)
+![Enhanced world map and pin list](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/02-world-map.webp)
 
 ### Pin editor and search
 
-Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name, center the map on them, track them on the compass or open the same editor/info dialog directly from results. Saving or cancelling an edit returns to the current search.
+Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name, center the map on them, track them on the compass or open the same editor/info dialog directly from results. Saving or cancelling an edit returns to the current search. Shift+left click on a visible saved map pin opens the same editor/info dialog; normal left clicks still cross pins out.
 
-![Standard pin editor with colors and tracking](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/03-pin-editor.webp)
+![Standard pin editor with colors and tracking](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/03-pin-editor.webp)
 
-![Pin search results](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/09-pin-search.webp)
+![Pin search results](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/09-pin-search.webp)
 
 ### Navigation tools
 
 Jump to X/Z coordinates, measure straight-line distances with a map ruler, or choose a temporary destination. The compass shows the direction and distance to your temporary goal, including an edge indicator when it is outside the visible compass range.
 
-![Coordinate navigation dialog](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/10-coordinate-navigation.webp)
+![Coordinate navigation dialog](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/10-coordinate-navigation.webp)
 
-![Straight-line distance measurement](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/04-distance-measurement.webp)
+![Straight-line distance measurement](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/04-distance-measurement.webp)
 
-![Temporary destination on the world map](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/05b-goal-map.webp)
+![Temporary destination on the world map](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/05b-goal-map.webp)
 
-![Temporary destination on the compass](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/05-temporary-goal.webp)
+![Temporary destination on the compass](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/05-temporary-goal.webp)
 
 ### Optional resource layers
 
-The optional minimap overlay (Settings → Observed map layers → Show selected resources on minimap, off by default) uses the same enabled resource types, exploration rule and depleted filter as the large map. It draws compact dark-outlined dots: green plants/seeds/berries/mushrooms, gold ore, orange storage, cyan special resources, violet locations (dungeons/settlements/landmarks) and red spawners. Nearby points cluster in screen space as the minimap zoom changes; larger circles represent multiple points and mixed circles show equal color sectors for all represented categories. Faded sectors indicate inactive resources. There are no extra saved pins, marker labels, resource scans or per-category minimap settings. A compact color legend beneath the minimap follows its actual position and size and can be hidden separately with Show minimap marker legend (on by default when the overlay is enabled).
-
 61 types across ores, special resources, plants, dungeons, settlements, spawners, landmarks and storage. Choose grouping by biome or by type. The global Storage group contains mountain seed-source chests, northern seed barrels, other fixed loot chests and barrels, loot crates and ancient pots. Individual storage types have independent visibility switches. New types start hidden. Player-built storage, mobile cargo and buried chests are excluded. Mountain chest and northern granary markers indicate potential seed sources, not verified contents; contents of chests and barrels are not inspected. Confirmed destruction can mark loot crates and ancient pots depleted. As with other layers, dungeon interiors above the map are not recorded. Wild hives are distinct from built hives. Poteitr crop markers identify grown plants, not wild seed sources. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
 
-![Observed resources and category filters](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/06-map-layers.webp)
+![Observed resources and category filters](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/06-map-layers.webp)
+
+### Minimap resource overlay
+
+The optional minimap overlay (Settings → Observed map layers → Show selected resources on minimap, off by default) uses the same enabled resource types, exploration rule and depleted filter as the large map. It draws compact dark-outlined dots: green plants/seeds/berries/mushrooms, gold ore, orange storage, cyan special resources, violet locations (dungeons/settlements/landmarks) and red spawners. Nearby points cluster in screen space as the minimap zoom changes; larger circles represent multiple points and mixed circles show equal color sectors for all represented categories. Faded sectors indicate inactive resources. There are no extra saved pins, marker labels, resource scans or per-category minimap settings. A compact color legend beneath the minimap follows its actual position and size and can be hidden separately with Show minimap marker legend (on by default when the overlay is enabled).
+
+![Minimap with resource markers and six-color legend](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/15-minimap-resource-markers.webp)
 
 ### Object details and availability
 
 Inspect individual members of a resource group, copy coordinates, center the map, set a temporary goal or create a standard pin. Supported resources show last-known availability and check time. Mark depleted objects manually or restore them; exhausted objects can be hidden or shown.
 
-![Resource group details and availability](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/07-resource-card.webp)
+![Resource group details and availability](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/07-resource-card.webp)
 
 ### Optional FarmChunk integration
 
 Existing farm pins in the list and compass; 64 × 64 m sector outlines (green for loaded, amber for pending) when fresh server statistics are available.
 
-![Loaded FarmChunk sector outline](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/08-farmchunk-integration.webp)
+![Loaded FarmChunk sector outline](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/08-farmchunk-integration.webp)
 
 ### Settings and customization
 
-Configure compass appearance, target behavior, world map scaling, observed resource layers and hotkeys through the integrated ValheimModCore settings menu. Changes apply immediately. Settings are grouped by purpose in version 1.0.0.
+Configure compass appearance, target behavior, world map scaling, observed resource layers and hotkeys through the integrated ValheimModCore settings menu. Changes apply immediately. Settings are grouped by purpose; the world map and minimap use the same selected resource filters.
 
-![Compass appearance settings](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/11-settings-compass.webp)
+![Compass appearance settings](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/11-settings-compass.webp)
 
-![Compass target settings](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/12-settings-compass-targets.webp)
+![Compass target settings](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/12-settings-compass-targets.webp)
 
-More settings screenshots: [World map](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/13-settings-world-map.webp) · [Observed map layers and hotkeys](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/14-settings-layers-hotkeys.webp).
+Earlier settings screenshots (before the minimap options were added): [World map](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/13-settings-world-map.webp) · [Observed map layers and hotkeys](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/14-settings-layers-hotkeys.webp).
 
 ## Installation
 
@@ -74,13 +78,14 @@ Client-side only: no Navigation server installation is required. FarmChunkClient
 
 ## Quick start
 
-Open Escape → Mod settings → ValheimNavigation. Settings are organized into Compass, Compass targets, World map, Observed map layers and Hotkeys. Existing config keys are retained when upgrading from experimental versions.
+Open Escape → Mod settings → ValheimNavigation. Settings are organized into Compass, Compass targets, World map, Observed map layers and Hotkeys. Existing config keys and stored observations are retained when upgrading.
 
 - Open the large map and expand the pin list to select compass targets.
 - Double-click empty terrain to create a standard pin in the enhanced editor.
 - Copy coordinates with the copy controls or Ctrl+C over the map; use X/Z to jump to coordinates.
 - Use the ruler to measure straight-line distance; use the goal control to choose a temporary destination.
 - Enable Map layers in the map information panel, then select the object types to display. Use Shift+left click (also Alt+left click) on a resource marker to inspect actual group members, copy coordinates, center, set a goal or create a pin. Shift+left click on a visible saved native pin opens the same edit/info dialog as the pin list; ordinary left clicks still cross pins out. Alt+left click selects resources underneath overlapping native pins.
+- To display the selected resources on the minimap, enable **Show selected resources on minimap** in Observed map layers. The color legend can be hidden separately with **Show minimap marker legend**.
 - Enable FarmChunk sectors in the layer browser if FarmChunkClient is installed. If its map pins are disabled, open its F2 statistics panel to obtain data.
 
 The three configurable hotkeys (toggle compass, track pin under cursor, clear temporary goal) are unassigned by default.
@@ -97,12 +102,12 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.0.0/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.1.4/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
-MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay from the tested development build and the updated 1.0.0 settings menu.
+MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 
 ## Русский
 
-ValheimNavigation — клиентский мод для навигации: компас, улучшенная карта, координаты, поиск и редактор меток, линейка, временные цели и дополнительные слои ресурсов. Установка на сервер не требуется. Необходим ValheimModCore 0.2.1.
+ValheimNavigation — клиентский мод для навигации: компас, улучшенная карта, координаты, поиск и редактор меток, линейка, временные цели и дополнительные слои ресурсов на большой карте и миникарте. Установка на сервер не требуется. Необходим ValheimModCore 0.2.1.
 
-Настройки: Esc → Настройки модов → ValheimNavigation. Слои выключены по умолчанию. Включай нужные категории в панели карты, Shift+ЛКМ открывает карточку объекта. Состояние ресурса отражает последнюю проверку, а не гарантированное наличие. FarmChunkClient поддерживается опционально. Генерации по сиду нет.
+Настройки: Esc → Настройки модов → ValheimNavigation. Слои выключены по умолчанию. Включай нужные ресурсы в панели карты: доступны группы по биомам или типам. Shift+ЛКМ открывает редактор обычной метки или карточку ресурса; Alt+ЛКМ выбирает ресурс даже при пересечении с обычной меткой. В разделе «Слои карты» можно отдельно включить маркеры на миникарте и скрыть легенду цветов. Состояние ресурса отражает последнюю проверку, а не гарантированное наличие. FarmChunkClient поддерживается опционально. Генерации по сиду нет.
