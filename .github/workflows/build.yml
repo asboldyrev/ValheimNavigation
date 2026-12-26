@@ -24,7 +24,7 @@ jobs:
       - run: python3 package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: ValheimNavigation-1.1.0
+          name: ValheimNavigation-1.1.1
           path: |
             src/bin/Release/net462/ValheimNavigation.dll
             README.md
@@ -32,6 +32,6 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: ValheimNavigation-1.1.0-Thunderstore
+          name: ValheimNavigation-1.1.1-Thunderstore
           path: dist/*.zip
           if-no-files-found: error

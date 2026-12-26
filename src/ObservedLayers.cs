@@ -9,7 +9,7 @@ using System.Text;
 namespace ValheimNavigation
 {
     // Append-only IDs: original stored IDs 0,1,2 stay intact.
-    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55 }
+    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55, WildBeehive=56, MountainOnionChest=57, Poteitr=58 }
     internal enum LayerBiome { Meadows, BlackForest, Swamp, Mountains, Plains, Mistlands, Ashlands, DeepNorth, Shared }
     internal enum LayerCategory { Ore, Special, Plants, Dungeon, Settlement, Spawner, Landmark }
     internal sealed class LayerDefinition
@@ -19,6 +19,8 @@ namespace ValheimNavigation
         internal readonly string En,Ru,De,Item,Color;
         internal readonly string[] Prefabs;
         internal readonly bool Location;
+        // Keep the 1.1.0 granary config key when broadening its display name.
+        internal string ConfigKey=>Kind==LayerKind.OatGranary?"Oat seed granaries":En;
         internal LayerDefinition(LayerKind kind,LayerCategory category,string en,string ru,string de,string item,string color,bool location,params string[] prefabs)
         {Kind=kind;Category=category;En=en;Ru=ru;De=de;Item=item;Color=color;Location=location;Prefabs=prefabs;}
     }
@@ -78,15 +80,20 @@ namespace ValheimNavigation
             new LayerDefinition(LayerKind.AshRuins,LayerCategory.Settlement,"Ashlands ruins","Руины Пепельных земель","Aschlandruinen",null,"C9A88D",true,"CharredTowerRuins1","CharredTowerRuins1_dvergr","CharredTowerRuins2"),
             new LayerDefinition(LayerKind.MorgenHole,LayerCategory.Dungeon,"Morgen holes","Логова моргенов","Morgenhöhlen",null,"BD9CB2",true,"MorgenHole1","MorgenHole2","MorgenHole3"),
             new LayerDefinition(LayerKind.NorthVillage,LayerCategory.Settlement,"Northern villages","Северные деревни","Norddörfer",null,"C4C8D9",true,"NorthVillage"),
-            new LayerDefinition(LayerKind.OatGranary,LayerCategory.Special,"Oat seed granaries","Амбары с семенами овса","Hafer-Speicher","OatSeeds","E9D1A4",false,"loot_deepNorth_Granary"),
-            new LayerDefinition(LayerKind.Timberwood,LayerCategory.Special,"Timber trees","Северная древесина (деревья)","Timberbäume","Frostwood","AFC9C0",false,"FirTree_big"),
-            new LayerDefinition(LayerKind.Ashwood,LayerCategory.Special,"Scorched trees","Обугленные деревья","Verkohlte Bäume","Blackwood","BCA48E",false,"AshlandsTree1","AshlandsTree3","AshlandsTree4")
+            new LayerDefinition(LayerKind.OatGranary,LayerCategory.Special,"Oat and poteitr seed barrels","Бочки с семенами овса и картофеля","Fässer mit Hafer- und Poteitrsamen","OatSeeds","E9D1A4",false,"loot_deepNorth_Granary"),
+            // Retired tree IDs 54 and 55: never reuse IDs or reinterpret old records.
+            new LayerDefinition(LayerKind.Timberwood,LayerCategory.Special,"Timber trees","Северная древесина (деревья)","Timberbäume",null,"AFC9C0",false),
+            new LayerDefinition(LayerKind.Ashwood,LayerCategory.Special,"Scorched trees","Обугленные деревья","Verkohlte Bäume",null,"BCA48E",false),
+            new LayerDefinition(LayerKind.WildBeehive,LayerCategory.Special,"Wild beehives","Дикие ульи","Wilde Bienenstöcke","QueenBee","EBC76A",false,"Beehive"),
+            new LayerDefinition(LayerKind.MountainOnionChest,LayerCategory.Special,"Mountain chests (onion seeds)","Горные сундуки (семена лука)","Gebirgstruhen (Zwiebelsamen)","OnionSeeds","E1C28E",false,"TreasureChest_mountains"),
+            new LayerDefinition(LayerKind.Poteitr,LayerCategory.Plants,"Poteitr crops","Картофель (посадки)","Poteitr-Pflanzen","Poteitr","C6BA8F",false,"Pickable_Poteitr")
         };
-        internal static readonly LayerKind[] Kinds=Definitions.Select(d=>d.Kind).ToArray();
+        internal static readonly LayerKind[] Kinds=Definitions.Where(d=>!Retired(d.Kind)).Select(d=>d.Kind).ToArray();
         internal static readonly LayerBiome[] Biomes=(LayerBiome[])Enum.GetValues(typeof(LayerBiome));
         internal static readonly LayerCategory[] Categories=(LayerCategory[])Enum.GetValues(typeof(LayerCategory));
-        private static readonly Dictionary<string,LayerKind> PrefabKinds=Definitions.SelectMany(d=>d.Prefabs.Select(p=>new{Prefab=p,d.Kind})).ToDictionary(p=>p.Prefab,p=>p.Kind,StringComparer.Ordinal);
-        internal static bool Valid(LayerKind k)=>(int)k>=0&&(int)k<Definitions.Length;
+        private static readonly Dictionary<string,LayerKind> PrefabKinds=Definitions.Where(d=>!Retired(d.Kind)).SelectMany(d=>d.Prefabs.Select(p=>new{Prefab=p,d.Kind})).ToDictionary(p=>p.Prefab,p=>p.Kind,StringComparer.Ordinal);
+        internal static bool Retired(LayerKind kind)=>kind==LayerKind.Timberwood||kind==LayerKind.Ashwood;
+        internal static bool Valid(LayerKind k)=>(int)k>=0&&(int)k<Definitions.Length&&!Retired(k);
         internal static LayerDefinition Get(LayerKind k)=>Definitions[(int)k];
         internal static bool TryKind(string name,out LayerKind kind)
         {
@@ -95,33 +102,31 @@ namespace ValheimNavigation
             if(name.EndsWith("(Clone)",StringComparison.Ordinal))name=name.Substring(0,name.Length-7).TrimEnd();
             return PrefabKinds.TryGetValue(name,out kind);
         }
-        internal static IEnumerable<LayerKind> InCategory(LayerCategory category)=>Definitions.Where(d=>d.Category==category).Select(d=>d.Kind);
+        internal static IEnumerable<LayerKind> InCategory(LayerCategory category)=>Definitions.Where(d=>Valid(d.Kind)&&d.Category==category).Select(d=>d.Kind);
         // One home group per kind; shared resources keep one visibility toggle.
         internal static LayerBiome Biome(LayerKind kind)
         {
             switch(kind)
             {
-                case LayerKind.Raspberry:case LayerKind.Dandelion:return LayerBiome.Meadows;
+                case LayerKind.Raspberry:case LayerKind.Dandelion:case LayerKind.WildBeehive:return LayerBiome.Meadows;
                 case LayerKind.Copper:case LayerKind.Tin:case LayerKind.Blueberry:case LayerKind.CarrotSeeds:case LayerKind.Burial:case LayerKind.GreydwarfNest:return LayerBiome.BlackForest;
                 case LayerKind.TurnipSeeds:case LayerKind.BogIron:case LayerKind.SunkenCrypt:case LayerKind.Surtling:return LayerBiome.Swamp;
-                case LayerKind.Silver:case LayerKind.Obsidian:case LayerKind.DragonEgg:case LayerKind.FrostCave:return LayerBiome.Mountains;
+                case LayerKind.Silver:case LayerKind.Obsidian:case LayerKind.DragonEgg:case LayerKind.FrostCave:case LayerKind.MountainOnionChest:return LayerBiome.Mountains;
                 case LayerKind.Cloudberry:case LayerKind.Barley:case LayerKind.Flax:case LayerKind.GoblinVillage:return LayerBiome.Plains;
                 case LayerKind.Root:case LayerKind.Skull:case LayerKind.JotunPuffs:case LayerKind.Magecap:case LayerKind.InfestedMine:case LayerKind.Dvergr:return LayerBiome.Mistlands;
                 case LayerKind.Fiddlehead:case LayerKind.SmokePuff:case LayerKind.Vineberry:case LayerKind.Sulfur:
                 case LayerKind.Flametal:case LayerKind.Proustite:case LayerKind.Grausten:case LayerKind.VoltureEgg:case LayerKind.CharredSkull:
-                case LayerKind.Fortress:case LayerKind.AshRuins:case LayerKind.MorgenHole:case LayerKind.Ashwood:return LayerBiome.Ashlands;
+                case LayerKind.Fortress:case LayerKind.AshRuins:case LayerKind.MorgenHole:return LayerBiome.Ashlands;
                 case LayerKind.Lingonberry:case LayerKind.KaleSeeds:case LayerKind.OatSeeds:case LayerKind.Kale:case LayerKind.GoldOre:
-                case LayerKind.Ice:case LayerKind.Snowball:case LayerKind.NorthVillage:case LayerKind.OatGranary:case LayerKind.Timberwood:return LayerBiome.DeepNorth;
+                case LayerKind.Ice:case LayerKind.Snowball:case LayerKind.NorthVillage:case LayerKind.OatGranary:case LayerKind.Poteitr:return LayerBiome.DeepNorth;
                 default:return LayerBiome.Shared;
             }
         }
-        internal static IEnumerable<LayerKind> InBiome(LayerBiome biome)=>Definitions.Where(d=>Biome(d.Kind)==biome)
+        internal static IEnumerable<LayerKind> InBiome(LayerBiome biome)=>Definitions.Where(d=>Valid(d.Kind)&&Biome(d.Kind)==biome)
             .OrderBy(d=>d.Category==LayerCategory.Plants?0:d.Category==LayerCategory.Ore?1:d.Category==LayerCategory.Special?2:3)
             .Select(d=>d.Kind);
         internal static ulong Bit(LayerKind kind)=>Valid(kind)&&(int)kind<64?1UL<<(int)kind:0UL;
         internal static bool Enabled(ulong mask,LayerKind kind)=>(mask&Bit(kind))!=0;
-        // Very common tree sources are only collected when explicitly enabled.
-        internal static bool CollectOnlyWhenEnabled(LayerKind kind)=>kind==LayerKind.Timberwood||kind==LayerKind.Ashwood;
         internal static bool DefaultVisible(LayerKind kind)=>(int)kind<3;
     }
     internal enum ResourceState { Unknown=0, Available=1, Picked=2, Depleted=3 }
@@ -129,11 +134,12 @@ namespace ValheimNavigation
     {
         internal static bool SupportsAutomatic(LayerKind kind)
         {
+            if(!LayerCatalog.Valid(kind))return false;
             var category=LayerCatalog.Get(kind).Category;
             return category==LayerCategory.Ore||category==LayerCategory.Plants||
                 kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile||
                 kind==LayerKind.Sulfur||kind==LayerKind.Proustite||kind==LayerKind.Grausten||kind==LayerKind.VoltureEgg||
-                kind==LayerKind.CharredSkull||kind==LayerKind.Ice||kind==LayerKind.Snowball||kind==LayerKind.DragonEgg;
+                kind==LayerKind.CharredSkull||kind==LayerKind.Ice||kind==LayerKind.Snowball||kind==LayerKind.DragonEgg||kind==LayerKind.WildBeehive;
         }
         internal static bool Valid(ResourceState state)=>(int)state>=0&&(int)state<=3;
         internal static bool Visible(ObservedPoint point,bool showDepleted)=>showDepleted||point.State!=ResourceState.Depleted;

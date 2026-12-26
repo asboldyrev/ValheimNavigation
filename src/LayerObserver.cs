@@ -119,6 +119,7 @@ namespace ValheimNavigation
             var destructible=view.GetComponent<Destructible>();
             bool replacement=destructible!=null&&(SpawnAfterDestroy==null||SpawnAfterDestroy.GetValue(destructible) is GameObject successor&&successor!=null);
             if(kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile||
+                (kind==LayerKind.WildBeehive&&view.GetComponent<WearNTear>()!=null)||
                 view.GetComponent<MineRock>()!=null||view.GetComponent<MineRock5>()!=null||destructible!=null)
             {
                 canTrack=!replacement;
@@ -153,7 +154,6 @@ namespace ValheimNavigation
                 catch{/* Local name and collider hierarchy remain available. */}
             }
             if(!matched||(!allowOther&&kind!=LayerKind.Skull&&!LayerCatalog.Get(kind).Location)||point.y>1000)return;
-            if(LayerCatalog.CollectOnlyWhenEnabled(kind)&&!config.LayerKinds[(int)kind].Value)return;
             bool explored=allObserved||Exploration.Contains(point);
             if(kind==LayerKind.Skull&&diagnostics.Count<16)
             {

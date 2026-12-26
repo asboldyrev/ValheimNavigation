@@ -38,7 +38,7 @@ Jump to X/Z coordinates, measure straight-line distances with a map ruler, or ch
 
 ### Optional resource layers
 
-56 types across ores, special resources, plants, dungeons, settlements, spawners and landmarks. Choose grouping by biome or by type; multi-biome resources share a global switch. New types start hidden. Observe trees only while their corresponding filters are enabled; granary markers indicate sources, not verified contents. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
+57 types across ores, special resources, plants, dungeons, settlements, spawners and landmarks. Choose grouping by biome or by type; multi-biome resources share a global switch. New types start hidden. Wild hives are distinct from built hives. Mountain chest and northern granary markers indicate potential seed sources, not verified contents. Poteitr crop markers identify grown plants, not wild seed sources. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
 
 ![Observed resources and category filters](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/06-map-layers.webp)
 

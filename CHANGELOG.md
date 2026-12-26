@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 — experimental
+
+- Add wild beehives (not player-built hives), mountain loot chests as possible onion seed sources, and cultivated Poteitr plants.
+- The existing northern granary barrel layer now identifies both oat and Poteitr seeds. Its original settings key and observed ID are preserved; loot contents are not inspected or guaranteed.
+- Retire the two tree layers; their IDs remain reserved and previous tree observations are ignored. Other existing observations are unaffected.
+
 ## 1.1.0 — experimental
 
 - Search results use the same track and edit/info actions as the map pin list. Return to the current search after saving or cancelling edits.
