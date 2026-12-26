@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","1.1.3")]
+    [BepInPlugin(Guid,"ValheimNavigation","1.1.4")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -24,7 +24,7 @@ namespace ValheimNavigation
         private TrackingStore store;
         internal PinColorStore Colors { get; private set; }
         internal ObservedLayers Layers { get; private set; }
-        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted,LayerGroupByBiome,LayerShowOnMiniMap;
+        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted,LayerGroupByBiome,LayerShowOnMiniMap,LayerShowMiniMapLegend;
         internal ConfigEntry<bool>[] LayerKinds;
         internal ConfigEntry<int> LayerMarkerScale,LayerGroupRadius;
         private LayerObserver layerObserver;
@@ -76,6 +76,7 @@ namespace ValheimNavigation
             LayerAllObserved=Config.Bind("Layers","Include unexplored",false,"Explicit opt-in: include observed objects behind map fog.");
             LayerShowDepleted=Config.Bind("Layers","Show depleted",false,"Show depleted or manually marked observed resources.");
             LayerShowOnMiniMap=Config.Bind("Layers","Show on minimap",false,"Show selected observed resource types on the small map as compact category-colored clusters.");
+            LayerShowMiniMapLegend=Config.Bind("Layers","Show minimap legend",true,"Show the resource color key directly below the minimap while the resource overlay is enabled.");
             LayerGroupByBiome=Config.Bind("Layers","Group by biome",true,"Group resource switches by their usual biome instead of resource category.");
             LayerKinds=LayerCatalog.Definitions.Select(d=>Config.Bind("Layers",d.ConfigKey,LayerCatalog.DefaultVisible(d.Kind))).ToArray();
             LayerMarkerScale=Config.Bind("Layers","Marker scale",100,new ConfigDescription("Observed layer marker size",new AcceptableValueRange<int>(75,150)));
@@ -112,6 +113,7 @@ namespace ValheimNavigation
             s=registration.AddSection(()=>L("Observed map layers","Слои карты","Beobachtete Kartenebenen"));
             s.AddToggle(LayersEnabled,()=>L("Collect and show resources","Собирать и показывать ресурсы","Ressourcen erfassen und anzeigen"));
             s.AddToggle(LayerShowOnMiniMap,()=>L("Show selected resources on minimap","Показывать ресурсы на миникарте","Ausgewählte Ressourcen auf Minikarte anzeigen"));
+            s.AddToggle(LayerShowMiniMapLegend,()=>L("Show minimap marker legend","Показывать легенду миникарты","Legende der Minikarte anzeigen"));
             s.AddToggle(LayerAllObserved,()=>L("Include loaded objects behind fog","Объекты за туманом войны","Geladene Objekte hinter Nebel"));
             s.AddSlider(LayerMarkerScale,()=>L("Layer marker size","Размер обозначений слоёв","Größe der Ebenensymbole"),75,150,v=>v+"%");
             s.AddSlider(LayerGroupRadius,()=>L("Layer grouping radius","Радиус объединения слоёв","Gruppierungsradius"),32,120,v=>v+"");
@@ -119,7 +121,7 @@ namespace ValheimNavigation
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 1.1.3 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 1.1.4 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -159,7 +161,7 @@ namespace ValheimNavigation
                 // The small map uses exactly the large-map resource filter mask,
                 // fog and depleted rules. The compass and native pins are independent.
                 if(LayerShowOnMiniMap.Value&&LayersEnabled.Value&&Minimap.instance.m_mode==Minimap.MapMode.Small&&LayerScopeCurrent)
-                    miniMapLayers.Render(Layers,true,LayerMask,LayerAllObserved.Value,LayerShowDepleted.Value);
+                    miniMapLayers.Render(Layers,true,LayerMask,LayerAllObserved.Value,LayerShowDepleted.Value,LayerShowMiniMapLegend.Value);
                 else miniMapLayers.Hide();
                 bool map=GamePins.Large;
                 if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)

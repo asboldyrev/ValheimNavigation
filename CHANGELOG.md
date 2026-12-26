@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4 — experimental
+
+- Add a compact, separately hideable six-color legend below the native minimap, using the same marker colors. It follows the minimap screen bounds and never intercepts input.
+- Shift+left click on a visible saved map pin opens the existing editor (information for read-only pins); normal clicks retain native behavior. Shift prioritizes pins over resource markers; Alt+left click always selects the resource. Modified drags and invalidated targets do not edit or cross out pins.
+
 ## 1.1.3 — experimental
 
 - Add a single opt-in minimap resource overlay using the same selected layer types, exploration and depleted filters as the large map. Six compact category colors, automatic zoom-dependent clustering and mixed-color sectors; no labels or extra vanilla pins.

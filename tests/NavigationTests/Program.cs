@@ -7,6 +7,18 @@ static class Program
     static void Check(bool v,string label){if(!v)throw new Exception(label);}
     static void Main()
     {
+        var press=new MapSelectionPress();
+        Check(!press.Blocks(0)&&!press.Captured,"ordinary clicks not consumed");
+        press.Begin(10,20,"world-a");press.Update(14,22,"world-a",true);
+        Check(press.Blocks(3)&&press.Release(3)&&press.Blocks(3)&&!press.Blocks(4),"modified click captures and blocks native release");
+        press.Begin(10,20,"world-a");press.Update(19,20,"world-a",true);press.Update(10,20,"world-a",true);
+        Check(press.Blocks(5)&&!press.Release(5)&&press.Blocks(5),"drag cancels selection but consumes release");
+        press.Begin(10,20,"world-a");press.Update(10,20,"world-b",true);
+        Check(!press.Release(6),"scope change cancels selection");
+        press.Begin(10,20,"world-a");press.Update(10,20,"world-a",false);
+        Check(!press.Release(7),"modal or invalid map cancels selection");
+        press.Begin(10,20,null);Check(!press.Release(8)&&press.Blocks(8),"unknown scope cannot edit");
+        press.Reset();Check(!press.Blocks(8),"close map clears gesture state");
         Check(NavigationMath.Normalize(-1)==359,"normalize");
         Check(NavigationMath.Delta(1,359)==2,"north seam");
         Check(NavigationMath.Delta(359,1)==-2,"reverse seam");

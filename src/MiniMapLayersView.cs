@@ -13,6 +13,7 @@ namespace ValheimNavigation
     {
         private const int MaxClusters=512;
         private readonly Action<string> warn;
+        private readonly MiniMapLegendView legend;
         private RawImage image;
         private MiniMapDots dots;
         private List<MiniMapCluster> groups=new List<MiniMapCluster>();
@@ -24,10 +25,10 @@ namespace ValheimNavigation
         private bool previousAll,previousDepleted,hasFrame,hasBasis,warned;
         private float refreshAt;
 
-        internal MiniMapLayersView(Action<string> warn){this.warn=warn;}
+        internal MiniMapLayersView(Action<string> warn){this.warn=warn;legend=new MiniMapLegendView(warn);}
         internal void Hide()
         {
-            if(dots!=null&&dots.gameObject.activeSelf)dots.gameObject.SetActive(false);
+            legend.Hide();if(dots!=null&&dots.gameObject.activeSelf)dots.gameObject.SetActive(false);
             revision=-1;hasFrame=false;refreshAt=0;groups.Clear();
         }
         private void Detach()
@@ -89,7 +90,7 @@ namespace ValheimNavigation
             groupFrame=frame;revision=store.Revision;previousMask=mask;previousAll=allObserved;previousDepleted=showDepleted;
             refreshAt=Time.unscaledTime+.25f;
         }
-        internal void Render(ObservedLayers store,bool enabled,ulong mask,bool allObserved,bool showDepleted)
+        internal void Render(ObservedLayers store,bool enabled,ulong mask,bool allObserved,bool showDepleted,bool showLegend)
         {
             if(!enabled||mask==0||!store.Ready||(!allObserved&&!Exploration.Available)){Hide();return;}
             try
@@ -115,6 +116,7 @@ namespace ValheimNavigation
                 if(rebuild||!hasFrame||frame.PanSquared(previousFrame)>0)
                     dots.SetPoints(groups,frame,rect,scale);
                 previousFrame=frame;previousRect=rect;hasFrame=true;
+                legend.Render(image,showLegend);
             }
             catch(Exception e)
             {
@@ -123,7 +125,7 @@ namespace ValheimNavigation
             }
         }
         internal void Reset()=>Detach();
-        public void Dispose()=>Detach();
+        public void Dispose(){Detach();legend.Dispose();}
     }
 
     // Native UI white texture + custom mesh; no additional assets or pin objects.
@@ -140,6 +142,7 @@ namespace ValheimNavigation
             new Color32(188,151,255,255), // locations: violet
             new Color32(255,99,115,255)   // spawners: red
         };
+        internal static Color32 Tint(MiniMapKind kind)=>Tints[(int)kind];
         private List<MiniMapCluster> groups=new List<MiniMapCluster>();
         private MiniMapProjection frame;
         private Rect bounds;
@@ -150,7 +153,7 @@ namespace ValheimNavigation
         {
             var v=UIVertex.simpleVert;v.position=new Vector3(pos.x,pos.y,0);v.color=tint;v.uv0=Vector2.zero;mesh.AddVert(v);
         }
-        private static void Sector(VertexHelper mesh,Vector2 center,float radius,Color32 tint,float start,float sweep)
+        internal static void Sector(VertexHelper mesh,Vector2 center,float radius,Color32 tint,float start,float sweep)
         {
             var index=mesh.currentVertCount;int steps=Mathf.Max(2,Mathf.CeilToInt(Mathf.Abs(sweep)/22.5f));
             Vertex(mesh,center,tint);

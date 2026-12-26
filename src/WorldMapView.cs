@@ -36,15 +36,18 @@ namespace ValheimNavigation
         private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked;
         private Button layerDepletionButton;
         private ObservedPoint[] layerSelection,layerPress;
-        private Vector3 layerDown;
+        private Minimap.PinData pinPress;
+        private readonly MapSelectionPress selectionPress=new MapSelectionPress();
         private int layerSelected,layerCardPage;
-        private string layerCardScope,layerPressScope;
+        private string layerCardScope;
         private bool layerCardWarned;
         private const int LayerCardPageSize=4;
         private bool LayerCardOpen=>layerSelection!=null&&layerSelection.Length>0;
-        private bool LayerPickKey=>Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt)||Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
-        private bool CanPickLayer=>Active&&config.LayersEnabled.Value&&config.Layers.Ready&&!editing&&toolMode==0&&
-            !LayerCardOpen&&!measure.Active&&!goalView.BlocksClicks&&!OverControls();
+        private bool ShiftPickKey=>Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+        private bool AltPickKey=>Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt);
+        private bool LayerPickKey=>ShiftPickKey||AltPickKey;
+        private bool CanPickMap=>Active&&!editing&&toolMode==0&&!LayerCardOpen&&!measure.Active&&!goalView.BlocksClicks&&!OverControls();
+        private bool CanPickLayer=>CanPickMap&&config.LayersEnabled.Value&&config.Layers.Ready;
         private bool LayerPointAllowed(ObservedPoint p)=>config.LayersEnabled.Value&&config.Layers.Contains(p)&&
             LayerCatalog.Enabled(config.LayerMask,p.Kind)&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)));
         private bool LayerPointVisible(ObservedPoint p)=>LayerPointAllowed(p)&&ResourceAvailability.Visible(p,config.LayerShowDepleted.Value);
@@ -160,6 +163,18 @@ namespace ValheimNavigation
         {
             return Active&&(measure.Active||goalView.BlocksClicks||OverControls()||layerPress!=null||(LayerPickKey&&CanPickLayer&&layersView.HasHit(Input.mousePosition)));
         }
+        internal bool BlockLeftPointer()
+        {
+            if(BlockPointer())return true;
+            if(!Active)return false;
+            if(selectionPress.Blocks(Time.frameCount))return true;
+            // Native events can arrive before LateUpdate captures the mouse press.
+            if(!CanPickMap||!ShiftPickKey||AltPickKey)return false;
+            try{return NativePinAtCursor()!=null;}
+            catch(Exception e){if(!layerCardWarned){layerCardWarned=true;warn("Map pin hit test: "+e.Message);}return false;}
+        }
+        private Minimap.PinData NativePinAtCursor()=>GamePins.VisibleUnderCursor(
+            GamePins.ReadSaved().Where(p=>CategoryVisible(p.m_type)),mapLayer.Root);
         private bool OverControls()
         {
             if(editing||toolMode!=0||LayerCardOpen)return true;
@@ -394,7 +409,7 @@ namespace ValheimNavigation
         }
         private void CloseLayerCard()
         {
-            layerSelection=null;layerPress=null;layerCardScope=layerPressScope=null;
+            layerSelection=null;layerPress=null;pinPress=null;layerCardScope=null;selectionPress.Reset();
             layerDistance=layerCardStatus=layerAvailability=layerChecked=null;Remove(ref layerCard);Remove(ref layerScrim);
         }
         private void PollLayerCard(Vector3 player)
@@ -408,24 +423,42 @@ namespace ValheimNavigation
             }
             if(Input.GetMouseButtonDown(0))
             {
-                layerPress=null;
-                if(LayerPickKey&&CanPickLayer)
+                layerPress=null;pinPress=null;selectionPress.Reset();
+                if(LayerPickKey&&CanPickMap)
                 {
-                    var hit=layersView.Hit(Input.mousePosition,player).Where(LayerPointVisible).ToArray();
-                    if(hit.Length>0){layerPress=hit;layerDown=Input.mousePosition;layerPressScope=GamePins.Scope();}
+                    // Shift prioritizes visible saved pins. Alt explicitly selects
+                    // the observed resource, including when both overlap.
+                    if(ShiftPickKey&&!AltPickKey)pinPress=NativePinAtCursor();
+                    if(pinPress==null&&CanPickLayer)
+                    {
+                        var hit=layersView.Hit(Input.mousePosition,player).Where(LayerPointVisible).ToArray();
+                        if(hit.Length>0)layerPress=hit;
+                    }
+                    if(pinPress!=null||layerPress!=null)
+                        selectionPress.Begin(Input.mousePosition.x,Input.mousePosition.y,GamePins.Scope());
                 }
             }
-            if(layerPress==null)return;
-            if((Input.mousePosition-layerDown).sqrMagnitude>64||!CanPickLayer||layerPressScope!=GamePins.Scope())
-            {layerPress=null;return;}
+            if(!selectionPress.Captured)return;
+            selectionPress.Update(Input.mousePosition.x,Input.mousePosition.y,GamePins.Scope(),
+                pinPress!=null?CanPickMap:CanPickLayer);
             if(Input.GetMouseButtonUp(0))
             {
-                var hit=layerPress.Where(LayerPointVisible).ToArray();layerPress=null;
+                bool accepted=selectionPress.Release(Time.frameCount);
+                var pin=pinPress;var hit=layerPress;pinPress=null;layerPress=null;
+                if(!accepted)return;
+                if(pin!=null)
+                {
+                    if(CategoryVisible(pin.m_type)&&GamePins.VisibleMapPin(pin,mapLayer.Root)&&GamePins.ReadSaved().Contains(pin))
+                        OpenEditor(pin,pin.m_pos);
+                    return;
+                }
+                if(hit==null)return;
+                hit=hit.Where(LayerPointVisible).ToArray();
                 if(hit.Length==0)return;
                 layerSelection=hit;layerSelected=layerCardPage=0;layerCardScope=GamePins.Scope();
                 BuildLayerCard();UpdateLayerCardDistance(player);
             }
-            else if(!Input.GetMouseButton(0))layerPress=null;
+            else if(!Input.GetMouseButton(0)){selectionPress.Reset();pinPress=null;layerPress=null;}
         }
         private static string AvailabilityText(ObservedPoint point)
         {
@@ -546,7 +579,7 @@ namespace ValheimNavigation
         private void TickLayerCard(Vector3 player)
         {
             try{PollLayerCard(player);}
-            catch(Exception e){CloseLayerCard();if(!layerCardWarned){layerCardWarned=true;warn("Layer card: "+e);}}
+            catch(Exception e){CloseLayerCard();if(editing)CloseEditor();if(!layerCardWarned){layerCardWarned=true;warn("Map selection: "+e);}}
         }
         internal void CancelGoalPick()
         {
@@ -630,7 +663,7 @@ namespace ValheimNavigation
         private static void ToggleGame(Toggle toggle){if(toggle!=null&&toggle.gameObject.activeInHierarchy&&toggle.interactable)toggle.isOn=!toggle.isOn;}
         private void BuildHints()
         {
-            string[] labels={L("Pin  2×LMB","Метка  2×ЛКМ","Markierung  2×LMB"),L("Cross off  LMB","Зачеркнуть  ЛКМ","Abhaken  LMB"),L("Remove  RMB","Удалить  ПКМ","Entfernen  RMB"),L("Ping  MMB","Пинг  СКМ","Ping  MMB"),L("Copy  Ctrl+C","Копировать  Ctrl+C","Kopieren  Ctrl+C"),L("Layer  Shift+LMB","Объект  Shift+ЛКМ","Objekt  Shift+LMB"),L("Close  ","Закрыть  ","Schließen  ")+MapBridge.MapKey()};
+            string[] labels={L("Pin  2×LMB","Метка  2×ЛКМ","Markierung  2×LMB"),L("Cross off  LMB","Зачеркнуть  ЛКМ","Abhaken  LMB"),L("Remove  RMB","Удалить  ПКМ","Entfernen  RMB"),L("Ping  MMB","Пинг  СКМ","Ping  MMB"),L("Copy  Ctrl+C","Копировать  Ctrl+C","Kopieren  Ctrl+C"),L("Edit / object  Shift+LMB","Изм. / объект  Shift+ЛКМ","Bearbeiten / Objekt  Shift+LMB"),L("Resource  Alt+LMB","Ресурс  Alt+ЛКМ","Ressource  Alt+LMB"),L("Close  ","Закрыть  ","Schließen  ")+MapBridge.MapKey()};
             float maxWidth=Mathf.Max(150,area.width-ControlsWidth-ScaleWidth-4*Inset-12);
             hints=U.FittedLabel(canvas.Root,"Key hints",string.Join("   ·   ",labels),maxWidth,out var size);
             float w=size.x;hintsHeight=size.y;

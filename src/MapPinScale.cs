@@ -25,7 +25,7 @@ namespace ValheimNavigation
         // Availability describes the API, not the success of one particular pin.
         internal bool CanIcons=>IconRoot!=null;
         internal bool CanNames=>NameData!=null;
-        private static RectTransform IconRect(Minimap.PinData pin)=>IconRoot?.GetValue(pin) as RectTransform;
+        internal static RectTransform IconRect(Minimap.PinData pin)=>IconRoot?.GetValue(pin) as RectTransform;
         internal static RectTransform NameRect(Minimap.PinData pin)
         {
             var data=NameData?.GetValue(pin);

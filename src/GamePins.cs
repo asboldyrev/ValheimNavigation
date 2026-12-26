@@ -40,6 +40,30 @@ namespace ValheimNavigation
             if(string.IsNullOrEmpty(file)&&id==null)return null;
             return uid+"\n"+file+"\n"+id;
         }
+        // Hit-test actual rendered large-map pin geometry (including icon scaling).
+        // A hidden, uninstantiated, temporary or off-map pin never wins a click.
+        internal static bool VisibleMapPin(Minimap.PinData pin,Transform root)
+        {
+            if(pin==null||!pin.m_save||root==null)return false;
+            var rect=MapPinScale.IconRect(pin);
+            return rect!=null&&rect.gameObject.activeInHierarchy&&rect.IsChildOf(root)&&rect.rect.width>0&&rect.rect.height>0;
+        }
+        internal static Minimap.PinData VisibleUnderCursor(IEnumerable<Minimap.PinData> pins,Transform root)
+        {
+            if(!Large||root==null||!MapBridge.TryRect(out var mapRect)||!mapRect.Contains(Input.mousePosition))return null;
+            Vector2 mouse=Input.mousePosition;
+            Minimap.PinData best=null;float nearest=float.PositiveInfinity;
+            foreach(var pin in pins)
+            {
+                if(!VisibleMapPin(pin,root))continue;
+                var rect=MapPinScale.IconRect(pin);
+                if(!RectTransformUtility.RectangleContainsScreenPoint(rect,mouse))continue;
+                var center=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center));
+                float distance=(center-mouse).sqrMagnitude;
+                if(distance<nearest){nearest=distance;best=pin;}
+            }
+            return best;
+        }
         internal static Minimap.PinData UnderCursor(IEnumerable<Minimap.PinData> pins)
         {
             if(!Large||ScreenPoint==null||Radius==null)return null;

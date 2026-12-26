@@ -14,6 +14,7 @@ namespace ValheimNavigation
     {
         private static readonly FieldInfo MapImage=AccessTools.Field(typeof(Minimap),"m_mapImageLarge");
         private static readonly FieldInfo SmallMapImage=AccessTools.Field(typeof(Minimap),"m_mapImageSmall");
+        private static readonly FieldInfo SmallBiomeName=AccessTools.Field(typeof(Minimap),"m_biomeNameSmall");
         private static readonly MethodInfo WorldToMapPoint=AccessTools.Method(typeof(Minimap),"WorldToMapPoint",new[]{typeof(Vector3),typeof(float).MakeByRefType(),typeof(float).MakeByRefType()});
         private static readonly FieldInfo Filters=AccessTools.Field(typeof(Minimap),"m_visibleIconTypes");
         private static readonly FieldInfo Selected=AccessTools.Field(typeof(Minimap),"m_selectedType");
@@ -44,6 +45,33 @@ namespace ValheimNavigation
             if(map==null||map.m_mode!=Minimap.MapMode.Small||!SmallMapAvailable)return false;
             image=SmallMapImage.GetValue(map) as RawImage;
             return image!=null&&image.isActiveAndEnabled&&image.rectTransform.rect.width>2&&image.rectTransform.rect.height>2;
+        }
+        private static bool ScreenBounds(Graphic graphic,out Rect rect)
+        {
+            rect=default;
+            if(graphic==null||!graphic.isActiveAndEnabled||graphic.canvas==null||!graphic.canvas.isActiveAndEnabled)return false;
+            var camera=graphic.canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:graphic.canvas.worldCamera;
+            var corners=new Vector3[4];graphic.rectTransform.GetWorldCorners(corners);
+            float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minY=float.PositiveInfinity,maxY=float.NegativeInfinity;
+            foreach(var corner in corners)
+            {
+                var p=RectTransformUtility.WorldToScreenPoint(camera,corner);
+                minX=Mathf.Min(minX,p.x);maxX=Mathf.Max(maxX,p.x);minY=Mathf.Min(minY,p.y);maxY=Mathf.Max(maxY,p.y);
+            }
+            rect=Rect.MinMaxRect(Mathf.Max(0,minX),Mathf.Max(0,minY),Mathf.Min(Screen.width,maxX),Mathf.Min(Screen.height,maxY));
+            return rect.width>2&&rect.height>2;
+        }
+        internal static bool TrySmallMapLegendBounds(RawImage image,out Rect bounds,out float bottom)
+        {
+            bottom=0;
+            if(!ScreenBounds(image,out bounds))return false;
+            bottom=bounds.yMin;
+            // Do not cover the native biome name if it is placed directly below the map.
+            var biome=SmallBiomeName?.GetValue(Minimap.instance) as TMP_Text;
+            if(ScreenBounds(biome,out var label)&&label.xMax>bounds.xMin&&label.xMin<bounds.xMax&&
+                label.yMin<bottom&&label.yMax>=bottom-bounds.height*.25f)
+                bottom=label.yMin;
+            return true;
         }
         internal static bool TryWorldMapUV(Vector3 point,out Vector2 uv)
         {
