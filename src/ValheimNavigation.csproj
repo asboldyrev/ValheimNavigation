@@ -3,7 +3,7 @@
     <TargetFramework>net462</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>ValheimNavigation</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <CoreRoot Condition="'$(CoreRoot)' == ''">../../ValheimModCore</CoreRoot>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>

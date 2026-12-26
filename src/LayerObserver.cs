@@ -153,6 +153,7 @@ namespace ValheimNavigation
                 catch{/* Local name and collider hierarchy remain available. */}
             }
             if(!matched||(!allowOther&&kind!=LayerKind.Skull&&!LayerCatalog.Get(kind).Location)||point.y>1000)return;
+            if(LayerCatalog.CollectOnlyWhenEnabled(kind)&&!config.LayerKinds[(int)kind].Value)return;
             bool explored=allObserved||Exploration.Contains(point);
             if(kind==LayerKind.Skull&&diagnostics.Count<16)
             {

@@ -17,7 +17,8 @@ namespace ValheimNavigation
         private List<LayerGroup> groups=new List<LayerGroup>();
         private RectTransform root;
         private float refreshAt,explorationAt;
-        private int revision=-1,mask=-1,previousRadius;
+        private int revision=-1,previousRadius;
+        private ulong mask;
         private static readonly Dictionary<LayerKind,Sprite> itemIcons=new Dictionary<LayerKind,Sprite>();
         private static ObjectDB iconDb;
         private bool previousAll,previousShowDepleted;
@@ -38,6 +39,21 @@ namespace ValheimNavigation
                 case LayerCategory.Settlement:return NavigationPlugin.L("Settlements","Поселения","Siedlungen");
                 case LayerCategory.Spawner:return NavigationPlugin.L("Spawners","Спавнеры","Spawner");
                 default:return NavigationPlugin.L("Landmarks","Особые локации","Besondere Orte");
+            }
+        }
+        internal static string BiomeName(LayerBiome biome)
+        {
+            switch(biome)
+            {
+                case LayerBiome.Meadows:return NavigationPlugin.L("Meadows","Луга","Auenland");
+                case LayerBiome.BlackForest:return NavigationPlugin.L("Black Forest","Чёрный лес","Dunkelwald");
+                case LayerBiome.Swamp:return NavigationPlugin.L("Swamp","Болота","Sumpf");
+                case LayerBiome.Mountains:return NavigationPlugin.L("Mountains","Горы","Gebirge");
+                case LayerBiome.Plains:return NavigationPlugin.L("Plains","Равнины","Ebenen");
+                case LayerBiome.Mistlands:return NavigationPlugin.L("Mistlands","Туманные земли","Nebelande");
+                case LayerBiome.Ashlands:return NavigationPlugin.L("Ashlands","Пепельные земли","Aschlande");
+                case LayerBiome.DeepNorth:return NavigationPlugin.L("Deep North","Дальний север","Hoher Norden");
+                default:return NavigationPlugin.L("Multiple biomes","Несколько биомов","Mehrere Biome");
             }
         }
         internal static Color Tint(LayerKind k)=>ColorUtility.TryParseHtmlString("#"+LayerCatalog.Get(k).Color,out var color)?color:Color.white;
@@ -87,7 +103,7 @@ namespace ValheimNavigation
             var icon=Ui.Node(r,"Resource icon");var image=icon.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
             var marker=new Marker{Root=r,Label=text,Icon=image};pool.Add(marker);return marker;
         }
-        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,int enabledMask,bool allObserved,int markerPercent,int groupRadius,bool showDepleted)
+        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,ulong enabledMask,bool allObserved,int markerPercent,int groupRadius,bool showDepleted)
         {
             if(enabledMask==0||!store.Ready||(!allObserved&&!Exploration.Available)){Hide();return;}
             var origin=area.center;
@@ -124,7 +140,7 @@ namespace ValheimNavigation
                 var candidates=new List<LayerCandidate>();
                 foreach(var p in store.Query(Mathf.Clamp(minX,-100000,100000),Mathf.Clamp(minZ,-100000,100000),Mathf.Clamp(maxX,-100000,100000),Mathf.Clamp(maxZ,-100000,100000)))
                 {
-                    if((enabledMask&(1<<(int)p.Kind))==0||!ResourceAvailability.Visible(p,showDepleted)||(!allObserved&&!Exploration.Contains(new Vector3(p.X,0,p.Z))))continue;
+                    if(!LayerCatalog.Enabled(enabledMask,p.Kind)||!ResourceAvailability.Visible(p,showDepleted)||(!allObserved&&!Exploration.Contains(new Vector3(p.X,0,p.Z))))continue;
                     var pos=Project(p.X,p.Z);
                     if(float.IsNaN(pos.x)||float.IsNaN(pos.y)||float.IsInfinity(pos.x)||float.IsInfinity(pos.y))continue;
                     candidates.Add(new LayerCandidate(p,pos.x,pos.y));

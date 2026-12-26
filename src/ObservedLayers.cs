@@ -9,7 +9,8 @@ using System.Text;
 namespace ValheimNavigation
 {
     // Append-only IDs: original stored IDs 0,1,2 stay intact.
-    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26 }
+    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55 }
+    internal enum LayerBiome { Meadows, BlackForest, Swamp, Mountains, Plains, Mistlands, Ashlands, DeepNorth, Shared }
     internal enum LayerCategory { Ore, Special, Plants, Dungeon, Settlement, Spawner, Landmark }
     internal sealed class LayerDefinition
     {
@@ -50,9 +51,39 @@ namespace ValheimNavigation
             new LayerDefinition(LayerKind.BonePile,LayerCategory.Spawner,"Evil bone piles","Костяные груды","Knochenhaufen",null,"D4CBC0",false,"BonePileSpawner","BonePileSpawner_swamp"),
             new LayerDefinition(LayerKind.Trader,LayerCategory.Landmark,"Traders","Торговцы","Händler",null,"F2CE7A",true,"Vendor_BlackForest","Hildir_camp","BogWitch_Camp"),
             new LayerDefinition(LayerKind.Boss,LayerCategory.Landmark,"Boss sites","Алтари боссов","Boss-Altäre",null,"EB9B91",true,"Eikthyrnir","GDKing","Bonemass","Dragonqueen","GoblinKing","Mistlands_DvergrBossEntrance1","FaderLocation"),
-            new LayerDefinition(LayerKind.Fortress,LayerCategory.Settlement,"Charred fortresses","Обгоревшие крепости","Verkohlte Festungen",null,"E7A47D",true,"CharredFortress")
+            new LayerDefinition(LayerKind.Fortress,LayerCategory.Settlement,"Charred fortresses","Обгоревшие крепости","Verkohlte Festungen",null,"E7A47D",true,"CharredFortress"),
+            new LayerDefinition(LayerKind.Fiddlehead,LayerCategory.Plants,"Fiddleheads","Папоротник","Farnspitzen","Fiddleheadfern","7FBF83",false,"Pickable_Fiddlehead"),
+            new LayerDefinition(LayerKind.SmokePuff,LayerCategory.Plants,"Smoke puffs","Дымные грибы","Rauchpilze","MushroomSmokePuff","DDBA95",false,"Pickable_SmokePuff"),
+            new LayerDefinition(LayerKind.Vineberry,LayerCategory.Plants,"Vineberries","Виноградные ягоды","Rebenbeeren","Vineberry","A9C477",false,"VineAsh"),
+            new LayerDefinition(LayerKind.Sulfur,LayerCategory.Special,"Sulfur","Сера","Schwefel","SulfurStone","E7D05D",false,"Pickable_SulfurRock"),
+            new LayerDefinition(LayerKind.Flametal,LayerCategory.Ore,"Flametal ore","Огнеметаллическая руда","Flammenmetallerz","FlametalOreNew","F09B5A",false,"LeviathanLava"),
+            new LayerDefinition(LayerKind.Proustite,LayerCategory.Special,"Proustite rocks","Камни с пруститом","Proustitgestein","ProustitePowder","EA837C",false,"UnstableLavaRock"),
+            new LayerDefinition(LayerKind.Grausten,LayerCategory.Special,"Grausten stones","Камни граустена","Grausten-Steine","Grausten","B0A4A0",false,"Pickable_Ashstone"),
+            new LayerDefinition(LayerKind.VoltureEgg,LayerCategory.Special,"Volture eggs","Яйца стервулканника","Volture-Eier","VoltureEgg","EBD6A5",false,"Pickable_VoltureEgg"),
+            new LayerDefinition(LayerKind.CharredSkull,LayerCategory.Special,"Charred skulls","Обгоревшие черепа","Verkohlte Schädel","Charredskull","BCAE98",false,"Pickable_Charredskull"),
+            new LayerDefinition(LayerKind.Lingonberry,LayerCategory.Plants,"Lingonberries","Брусника","Preiselbeeren","Lingonberry","E88C99",false,"LingonberryBush"),
+            new LayerDefinition(LayerKind.KaleSeeds,LayerCategory.Plants,"Kale seeds","Семена капусты","Grünkohlsamen","KaleSeeds","83CB94",false,"Pickable_SeedKale"),
+            new LayerDefinition(LayerKind.OatSeeds,LayerCategory.Plants,"Oat plants","Овёс","Haferpflanzen","OatSeeds","E6CF9C",false,"Pickable_Oat"),
+            new LayerDefinition(LayerKind.Kale,LayerCategory.Plants,"Kale","Капуста","Grünkohl","Kale","8FCA87",false,"Pickable_Kale"),
+            new LayerDefinition(LayerKind.GoldOre,LayerCategory.Ore,"Petrified tissue","Окаменевшая ткань","Versteinertes Gewebe","GoldOre","E9C07C",false,"goldvein","goldvein_frac","TrollFrost_Dead","TrollFrost_Frac"),
+            new LayerDefinition(LayerKind.Ice,LayerCategory.Special,"Ice deposits","Лёд","Eisvorkommen","Ice","A5DDF2",false,"IcePond_rock","IcePond_rock_frac"),
+            new LayerDefinition(LayerKind.Snowball,LayerCategory.Special,"Snowballs","Снежки","Schneebälle","Snowball","E6F3FD",false,"Pickable_Snowball"),
+            new LayerDefinition(LayerKind.Dandelion,LayerCategory.Plants,"Dandelions","Одуванчики","Löwenzahn","Dandelion","F0D15D",false,"Pickable_Dandelion"),
+            new LayerDefinition(LayerKind.CarrotSeeds,LayerCategory.Plants,"Carrot seeds","Семена моркови","Karottensamen","CarrotSeeds","E5E5D3",false,"Pickable_SeedCarrot"),
+            new LayerDefinition(LayerKind.TurnipSeeds,LayerCategory.Plants,"Turnip seeds","Семена репы","Rübensamen","TurnipSeeds","E5D46F",false,"Pickable_SeedTurnip"),
+            new LayerDefinition(LayerKind.Barley,LayerCategory.Plants,"Barley","Ячмень","Gerste","Barley","E7C77B",false,"Pickable_Barley"),
+            new LayerDefinition(LayerKind.Flax,LayerCategory.Plants,"Flax","Лён","Flachs","Flax","9EBFF5",false,"Pickable_Flax"),
+            new LayerDefinition(LayerKind.BogIron,LayerCategory.Ore,"Bog iron","Болотное железо","Raseneisenstein","IronScrap","A9B0B5",false,"Pickable_BogIronOre"),
+            new LayerDefinition(LayerKind.DragonEgg,LayerCategory.Special,"Dragon eggs","Яйца дракона","Dracheneier","DragonEgg","C7A7E5",false,"Pickable_DragonEgg"),
+            new LayerDefinition(LayerKind.AshRuins,LayerCategory.Settlement,"Ashlands ruins","Руины Пепельных земель","Aschlandruinen",null,"C9A88D",true,"CharredTowerRuins1","CharredTowerRuins1_dvergr","CharredTowerRuins2"),
+            new LayerDefinition(LayerKind.MorgenHole,LayerCategory.Dungeon,"Morgen holes","Логова моргенов","Morgenhöhlen",null,"BD9CB2",true,"MorgenHole1","MorgenHole2","MorgenHole3"),
+            new LayerDefinition(LayerKind.NorthVillage,LayerCategory.Settlement,"Northern villages","Северные деревни","Norddörfer",null,"C4C8D9",true,"NorthVillage"),
+            new LayerDefinition(LayerKind.OatGranary,LayerCategory.Special,"Oat seed granaries","Амбары с семенами овса","Hafer-Speicher","OatSeeds","E9D1A4",false,"loot_deepNorth_Granary"),
+            new LayerDefinition(LayerKind.Timberwood,LayerCategory.Special,"Timber trees","Северная древесина (деревья)","Timberbäume","Frostwood","AFC9C0",false,"FirTree_big"),
+            new LayerDefinition(LayerKind.Ashwood,LayerCategory.Special,"Scorched trees","Обугленные деревья","Verkohlte Bäume","Blackwood","BCA48E",false,"AshlandsTree1","AshlandsTree3","AshlandsTree4")
         };
         internal static readonly LayerKind[] Kinds=Definitions.Select(d=>d.Kind).ToArray();
+        internal static readonly LayerBiome[] Biomes=(LayerBiome[])Enum.GetValues(typeof(LayerBiome));
         internal static readonly LayerCategory[] Categories=(LayerCategory[])Enum.GetValues(typeof(LayerCategory));
         private static readonly Dictionary<string,LayerKind> PrefabKinds=Definitions.SelectMany(d=>d.Prefabs.Select(p=>new{Prefab=p,d.Kind})).ToDictionary(p=>p.Prefab,p=>p.Kind,StringComparer.Ordinal);
         internal static bool Valid(LayerKind k)=>(int)k>=0&&(int)k<Definitions.Length;
@@ -65,6 +96,32 @@ namespace ValheimNavigation
             return PrefabKinds.TryGetValue(name,out kind);
         }
         internal static IEnumerable<LayerKind> InCategory(LayerCategory category)=>Definitions.Where(d=>d.Category==category).Select(d=>d.Kind);
+        // One home group per kind; shared resources keep one visibility toggle.
+        internal static LayerBiome Biome(LayerKind kind)
+        {
+            switch(kind)
+            {
+                case LayerKind.Raspberry:case LayerKind.Dandelion:return LayerBiome.Meadows;
+                case LayerKind.Copper:case LayerKind.Tin:case LayerKind.Blueberry:case LayerKind.CarrotSeeds:case LayerKind.Burial:case LayerKind.GreydwarfNest:return LayerBiome.BlackForest;
+                case LayerKind.TurnipSeeds:case LayerKind.BogIron:case LayerKind.SunkenCrypt:case LayerKind.Surtling:return LayerBiome.Swamp;
+                case LayerKind.Silver:case LayerKind.Obsidian:case LayerKind.DragonEgg:case LayerKind.FrostCave:return LayerBiome.Mountains;
+                case LayerKind.Cloudberry:case LayerKind.Barley:case LayerKind.Flax:case LayerKind.GoblinVillage:return LayerBiome.Plains;
+                case LayerKind.Root:case LayerKind.Skull:case LayerKind.JotunPuffs:case LayerKind.Magecap:case LayerKind.InfestedMine:case LayerKind.Dvergr:return LayerBiome.Mistlands;
+                case LayerKind.Fiddlehead:case LayerKind.SmokePuff:case LayerKind.Vineberry:case LayerKind.Sulfur:
+                case LayerKind.Flametal:case LayerKind.Proustite:case LayerKind.Grausten:case LayerKind.VoltureEgg:case LayerKind.CharredSkull:
+                case LayerKind.Fortress:case LayerKind.AshRuins:case LayerKind.MorgenHole:case LayerKind.Ashwood:return LayerBiome.Ashlands;
+                case LayerKind.Lingonberry:case LayerKind.KaleSeeds:case LayerKind.OatSeeds:case LayerKind.Kale:case LayerKind.GoldOre:
+                case LayerKind.Ice:case LayerKind.Snowball:case LayerKind.NorthVillage:case LayerKind.OatGranary:case LayerKind.Timberwood:return LayerBiome.DeepNorth;
+                default:return LayerBiome.Shared;
+            }
+        }
+        internal static IEnumerable<LayerKind> InBiome(LayerBiome biome)=>Definitions.Where(d=>Biome(d.Kind)==biome)
+            .OrderBy(d=>d.Category==LayerCategory.Plants?0:d.Category==LayerCategory.Ore?1:d.Category==LayerCategory.Special?2:3)
+            .Select(d=>d.Kind);
+        internal static ulong Bit(LayerKind kind)=>Valid(kind)&&(int)kind<64?1UL<<(int)kind:0UL;
+        internal static bool Enabled(ulong mask,LayerKind kind)=>(mask&Bit(kind))!=0;
+        // Very common tree sources are only collected when explicitly enabled.
+        internal static bool CollectOnlyWhenEnabled(LayerKind kind)=>kind==LayerKind.Timberwood||kind==LayerKind.Ashwood;
         internal static bool DefaultVisible(LayerKind kind)=>(int)kind<3;
     }
     internal enum ResourceState { Unknown=0, Available=1, Picked=2, Depleted=3 }
@@ -74,7 +131,9 @@ namespace ValheimNavigation
         {
             var category=LayerCatalog.Get(kind).Category;
             return category==LayerCategory.Ore||category==LayerCategory.Plants||
-                kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile;
+                kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile||
+                kind==LayerKind.Sulfur||kind==LayerKind.Proustite||kind==LayerKind.Grausten||kind==LayerKind.VoltureEgg||
+                kind==LayerKind.CharredSkull||kind==LayerKind.Ice||kind==LayerKind.Snowball||kind==LayerKind.DragonEgg;
         }
         internal static bool Valid(ResourceState state)=>(int)state>=0&&(int)state<=3;
         internal static bool Visible(ObservedPoint point,bool showDepleted)=>showDepleted||point.State!=ResourceState.Depleted;

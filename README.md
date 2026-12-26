@@ -18,7 +18,7 @@ Player and cursor X/Z coordinates, copy controls, category filters, pin list, se
 
 ### Pin editor and search
 
-Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name and center the map on them.
+Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name, center the map on them, track them on the compass or open the same editor/info dialog directly from results. Saving or cancelling an edit returns to the current search.
 
 ![Standard pin editor with colors and tracking](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/03-pin-editor.webp)
 
@@ -38,7 +38,7 @@ Jump to X/Z coordinates, measure straight-line distances with a map ruler, or ch
 
 ### Optional resource layers
 
-27 types across ores, special resources, plants, dungeons, settlements, spawners and landmarks. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
+56 types across ores, special resources, plants, dungeons, settlements, spawners and landmarks. Choose grouping by biome or by type; multi-biome resources share a global switch. New types start hidden. Observe trees only while their corresponding filters are enabled; granary markers indicate sources, not verified contents. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
 
 ![Observed resources and category filters](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.0.0/docs/screenshots/06-map-layers.webp)
 

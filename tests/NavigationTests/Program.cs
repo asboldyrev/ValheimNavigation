@@ -181,7 +181,24 @@ static class Program
         }
         finally{if(Directory.Exists(skullDir))Directory.Delete(skullDir,true);}
         Check((int)LayerKind.Copper==0&&(int)LayerKind.Root==1&&(int)LayerKind.Skull==2,"stable original layer IDs");
-        Check(LayerCatalog.Kinds.Length==27&&LayerCatalog.Kinds.Length<31,"mask capacity");
+        Check((int)LayerKind.Fortress==26&&LayerCatalog.Kinds.Length==56&&LayerCatalog.Kinds.Length<=64,"append-only IDs and 64-bit mask capacity");
+        Check(LayerCatalog.Kinds.Select(k=>(int)k).SequenceEqual(Enumerable.Range(0,LayerCatalog.Kinds.Length)),"catalog indices match persisted IDs");
+        ulong layerMask=LayerCatalog.Bit(LayerKind.Copper)|LayerCatalog.Bit(LayerKind.Flametal)|LayerCatalog.Bit(LayerKind.Lingonberry)|LayerCatalog.Bit(LayerKind.Ashwood);
+        Check(LayerCatalog.Enabled(layerMask,LayerKind.Copper)&&LayerCatalog.Enabled(layerMask,LayerKind.Flametal)&&
+            LayerCatalog.Enabled(layerMask,LayerKind.Lingonberry)&&LayerCatalog.Enabled(layerMask,LayerKind.Ashwood),"high and low bits independent");
+        Check(!LayerCatalog.Enabled(layerMask,LayerKind.Proustite)&&!LayerCatalog.Enabled(layerMask,LayerKind.Silver)&&!LayerCatalog.Enabled(layerMask,(LayerKind)64),"no wrapped mask bits");
+        Check(LayerCatalog.Biomes.SelectMany(LayerCatalog.InBiome).OrderBy(k=>k).SequenceEqual(LayerCatalog.Kinds),"biome groups cover every layer once");
+        Check(LayerCatalog.InBiome(LayerBiome.Ashlands).First()==LayerKind.Fiddlehead&&LayerCatalog.InBiome(LayerBiome.DeepNorth).First()==LayerKind.Lingonberry,"plants first in late biomes");
+        Check(LayerCatalog.TryKind("Pickable_Fiddlehead(Clone)",out var fern)&&fern==LayerKind.Fiddlehead&&
+            LayerCatalog.TryKind("VineAsh",out var vine)&&vine==LayerKind.Vineberry&&LayerCatalog.TryKind("Pickable_SmokePuff",out var puff)&&puff==LayerKind.SmokePuff,"Ashlands plants");
+        Check(LayerCatalog.TryKind("LingonberryBush(Clone)",out var lingon)&&lingon==LayerKind.Lingonberry&&
+            LayerCatalog.TryKind("Pickable_SeedKale",out var kale)&&kale==LayerKind.KaleSeeds&&LayerCatalog.TryKind("Pickable_Oat",out var oat)&&oat==LayerKind.OatSeeds,"Deep North plants");
+        Check(LayerCatalog.TryKind("IcePond_rock_frac",out var ice)&&ice==LayerKind.Ice&&
+            LayerCatalog.TryKind("goldvein_frac",out var gold)&&gold==LayerKind.GoldOre,"northern deposits");
+        Check(!LayerCatalog.TryKind("Lingonberry",out _)&&!LayerCatalog.TryKind("FlametalOreNew",out _)&&!LayerCatalog.TryKind("OatSeeds",out _),"new dropped items excluded");
+        Check(ResourceAvailability.SupportsAutomatic(LayerKind.Fiddlehead)&&ResourceAvailability.SupportsAutomatic(LayerKind.Sulfur)&&
+            !ResourceAvailability.SupportsAutomatic(LayerKind.OatGranary),"new availability scope");
+        Check(LayerCatalog.CollectOnlyWhenEnabled(LayerKind.Timberwood)&&!LayerCatalog.CollectOnlyWhenEnabled(LayerKind.Lingonberry),"dense tree layers opt-in collection");
         Check(LayerCatalog.Definitions.Select(d=>d.Kind).Distinct().Count()==LayerCatalog.Kinds.Length,"unique kind IDs");
         Check(LayerCatalog.Kinds.Count(LayerCatalog.DefaultVisible)==3,"new layers opt-in");
         Check(LayerCatalog.TryKind("MineRock_Tin(Clone)",out var tinKind)&&tinKind==LayerKind.Tin,"tin deposit");
@@ -223,11 +240,13 @@ static class Program
             Check(resources.SetManual(berry,true),"manual override");
             resources.SetAutomatic(berry,ResourceState.Picked);
             Check(berry.State==ResourceState.Depleted,"manual override retained");
+            resources.Observe(LayerKind.Lingonberry,21,22,ResourceState.Picked,out _);
             resources.Switch("world-b");Check(resources.Count==0&&!resources.Contains(ore),"scope isolation");
             resources.Switch("world-a");
             berry=resources.Query(0,0,3,3).Single();
             ore=resources.Query(3,4,5,6).Single();
             shell=resources.Query(9,9,11,11).Single();
+            Check(resources.Query(20,20,23,23).Single().Kind==LayerKind.Lingonberry&&resources.Query(20,20,23,23).Single().State==ResourceState.Picked,"high ID coordinate and state persistence");
             Check(berry.ManualDepleted&&berry.AutomaticState==ResourceState.Picked&&ore.State==ResourceState.Depleted&&shell.ManualDepleted,"state sidecar persistence");
             Check(resources.RestoreAvailability(berry)&&berry.State==ResourceState.Picked,"restore preserves last automatic evidence");
             Check(resources.RestoreAvailability(ore)&&ore.State==ResourceState.Unknown,"restore exhausted record to unverified");

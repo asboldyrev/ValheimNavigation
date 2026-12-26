@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — experimental
+
+- Search results use the same track and edit/info actions as the map pin list. Return to the current search after saving or cancelling edits.
+- 29 additional observed types, prioritizing plants and resources in the Ashlands and Deep North, with additional earlier-biome plants and selected locations.
+- Browse layers by biome (default) or traditional resource type; resources common to several biomes retain a shared toggle.
+- Expand the layer visibility mask to 64 bits, preserving IDs 0–26, configuration names and the existing observed coordinate/state file format. New types are off by default. Dense tree observations are opt-in, collected only while the tree layer is enabled.
+- Resource detection still uses only locally instantiated objects; granaries are source locations, not confirmed loot contents.
+
 ## 1.0.0 — first public release
 
 - Includes the author-tested 0.4.5 feature set: compass, enhanced map, pin tools, ruler, temporary goals, observed resource layers and optional FarmChunk integration.

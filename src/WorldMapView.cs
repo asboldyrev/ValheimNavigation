@@ -32,7 +32,7 @@ namespace ValheimNavigation
         private readonly FarmSectorView farmSectorView=new FarmSectorView();
         private TextMeshProUGUI farmSectorStatus;
         private bool farmSectorWarned;
-        private bool ShowFarmSectorControl=>!expandedLayerCategory.HasValue&&config.FarmSectors.Installed;
+        private bool ShowFarmSectorControl=>!expandedLayerGroup.HasValue&&config.FarmSectors.Installed;
         private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked;
         private Button layerDepletionButton;
         private ObservedPoint[] layerSelection,layerPress;
@@ -46,20 +46,25 @@ namespace ValheimNavigation
         private bool CanPickLayer=>Active&&config.LayersEnabled.Value&&config.Layers.Ready&&!editing&&toolMode==0&&
             !LayerCardOpen&&!measure.Active&&!goalView.BlocksClicks&&!OverControls();
         private bool LayerPointAllowed(ObservedPoint p)=>config.LayersEnabled.Value&&config.Layers.Contains(p)&&
-            (config.LayerMask&(1<<(int)p.Kind))!=0&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)));
+            LayerCatalog.Enabled(config.LayerMask,p.Kind)&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)));
         private bool LayerPointVisible(ObservedPoint p)=>LayerPointAllowed(p)&&ResourceAvailability.Visible(p,config.LayerShowDepleted.Value);
         private static Vector3 LayerPoint(ObservedPoint p)=>new Vector3(p.X,0,p.Z);
         private Button layersButton,layersMaster;
         private TextMeshProUGUI layersStatus;
         private bool layersOpen,observedLayerWarned;
         private string layersKey="";
-        private LayerCategory? expandedLayerCategory;
+        private int? expandedLayerGroup;
         private int layerPage;
         private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-4*30-6*PanelGap-(ShowFarmSectorControl?30+24+2*PanelGap:0))/(30+PanelGap)),1,8);
         private void LayerPageReset(){layerPage=0;layersKey="";}
-        private void ToggleLayerCategory(LayerCategory category)
+        private int[] LayerGroups()=>config.LayerGroupByBiome.Value?LayerCatalog.Biomes.Select(b=>(int)b).ToArray():LayerCatalog.Categories.Select(c=>(int)c).ToArray();
+        private LayerKind[] LayerGroupKinds(int id)=>(config.LayerGroupByBiome.Value?
+            LayerCatalog.InBiome((LayerBiome)id):LayerCatalog.InCategory((LayerCategory)id)).ToArray();
+        private string LayerGroupName(int id)=>config.LayerGroupByBiome.Value?
+            MapLayersView.BiomeName((LayerBiome)id):MapLayersView.CategoryName((LayerCategory)id);
+        private void ToggleLayerGroup(int id)
         {
-            var kinds=LayerCatalog.InCategory(category).ToArray();
+            var kinds=LayerGroupKinds(id);
             bool value=kinds.Any(k=>!config.LayerKinds[(int)k].Value);
             foreach(var k in kinds)config.LayerKinds[(int)k].Value=value;
             layersKey="";
@@ -124,7 +129,7 @@ namespace ValheimNavigation
         private TextMeshProUGUI toolStatus;
         private int toolMode,searchPage;
         private string toolDraft="",searchRevision="";
-        private bool searchDirty;
+        private bool searchDirty,resumeSearchAfterEdit;
         private const int SearchPageSize=6;
         private readonly List<RectTransform> blockers=new List<RectTransform>();
         private List<Minimap.PinData> available=new List<Minimap.PinData>();
@@ -274,7 +279,7 @@ namespace ValheimNavigation
             try
             {
                 bool enabled=config.LayersEnabled.Value;
-                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+expandedLayerCategory+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value;
+                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+config.LayerGroupByBiome.Value+"|"+expandedLayerGroup+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value;
                 if(layersKey!=key)
                 {
                     layersKey=key;Remove(ref layersPanel);layersStatus=farmSectorStatus=null;
@@ -285,20 +290,21 @@ namespace ValheimNavigation
                     layersMaster.interactable=config.LayerApiAvailable&&config.Layers.Ready;
                     if(layersOpen)
                     {
-                        var kinds=expandedLayerCategory.HasValue?LayerCatalog.InCategory(expandedLayerCategory.Value).ToArray():null;
-                        int count=kinds==null?LayerCatalog.Categories.Length:kinds.Length;
+                        var groups=LayerGroups();
+                        var kinds=expandedLayerGroup.HasValue?LayerGroupKinds(expandedLayerGroup.Value):null;
+                        int count=kinds==null?groups.Length:kinds.Length;
                         int pageSize=LayerPageRows,pages=Math.Max(1,(count+pageSize-1)/pageSize);
                         layerPage=Mathf.Clamp(layerPage,0,pages-1);
                         int rows=Math.Min(pageSize,count-layerPage*pageSize);
-                        int extra=expandedLayerCategory.HasValue?1:0;
+                        int extra=1; // group header or grouping-mode switch
                         float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+3+(ShowFarmSectorControl?1:0)).Concat(ShowFarmSectorControl?new[]{24f,24f}:new[]{24f}).ToArray());
                         layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-h,InfoWidth,h);
-                        if(expandedLayerCategory.HasValue)
+                        if(expandedLayerGroup.HasValue)
                         {
-                            var cat=expandedLayerCategory.Value;
+                            var cat=expandedLayerGroup.Value;
                             var groupRow=U.Row(layersPanel,"Layer group",4);Ui.Size(groupRow,h:30,flexH:0);
-                            var toggle=Button(groupRow,kinds.All(k=>config.LayerKinds[(int)k].Value)?"✓":"○",()=>ToggleLayerCategory(cat));Ui.Size((RectTransform)toggle.transform,w:32,flexW:0);toggle.interactable=enabled;
-                            Button(groupRow,"− "+MapLayersView.CategoryName(cat),()=>{expandedLayerCategory=null;LayerPageReset();},true);
+                            var toggle=Button(groupRow,kinds.All(k=>config.LayerKinds[(int)k].Value)?"✓":kinds.Any(k=>config.LayerKinds[(int)k].Value)?"−":"○",()=>ToggleLayerGroup(cat));Ui.Size((RectTransform)toggle.transform,w:32,flexW:0);toggle.interactable=enabled;
+                            Button(groupRow,"‹ "+LayerGroupName(cat),()=>{expandedLayerGroup=null;LayerPageReset();},true);
                             foreach(var kind in kinds.Skip(layerPage*pageSize).Take(pageSize))
                             {
                                 var setting=config.LayerKinds[(int)kind];
@@ -306,14 +312,19 @@ namespace ValheimNavigation
                                 button.interactable=enabled;LayerIcon(button.transform,kind);
                             }
                         }
-                        else foreach(var cat in LayerCatalog.Categories.Skip(layerPage*pageSize).Take(pageSize))
+                        else
                         {
-                            var categoryKinds=LayerCatalog.InCategory(cat).ToArray();
+                            Button(layersPanel,config.LayerGroupByBiome.Value?L("Group by: Biome","Группировка: биомы","Gruppierung: Biome"):L("Group by: Type","Группировка: типы","Gruppierung: Typen"),
+                                ()=>{config.LayerGroupByBiome.Value=!config.LayerGroupByBiome.Value;expandedLayerGroup=null;LayerPageReset();});
+                            foreach(var cat in groups.Skip(layerPage*pageSize).Take(pageSize))
+                            {
+                            var categoryKinds=LayerGroupKinds(cat);
                             int active=categoryKinds.Count(k=>config.LayerKinds[(int)k].Value);
                             var row=U.Row(layersPanel,"Layer category",4);Ui.Size(row,h:30,flexH:0);
-                            var toggle=Button(row,active==categoryKinds.Length?"✓":active==0?"○":"−",()=>ToggleLayerCategory(cat),active>0);
+                            var toggle=Button(row,active==categoryKinds.Length?"✓":active==0?"○":"−",()=>ToggleLayerGroup(cat),active>0);
                             Ui.Size((RectTransform)toggle.transform,w:32,flexW:0);toggle.interactable=enabled;
-                            Button(row,"+ "+MapLayersView.CategoryName(cat)+" "+active+"/"+categoryKinds.Length,()=>{expandedLayerCategory=cat;LayerPageReset();});
+                            Button(row,"+ "+LayerGroupName(cat)+" "+active+"/"+categoryKinds.Length,()=>{expandedLayerGroup=cat;LayerPageReset();});
+                            }
                         }
                         if(ShowFarmSectorControl)
                         {
@@ -700,18 +711,35 @@ namespace ValheimNavigation
             var catLabel=category==-1?L("All","Все","Alle"):category==-2?L("Farms","Фермы","Farmen"):Cat((Minimap.PinType)category);
             Button(list,L("Category: ","Категория: ","Kategorie: ")+catLabel,()=>{category=cats[(cats.IndexOf(category)+1)%cats.Count];page=0;dirty=true;});
             if(items.Length==0)Text(list,L("No pins in category","Нет меток в категории","Keine Markierungen"),TextRole.Caption,Tone.Muted,30);
-            foreach(var pin in items)
-            {
-                var row=U.Row(list,"Pin",4);Ui.Size(row,h:30,flexH:0);string key=GamePins.Key(pin);bool selected=store.Contains(key);
-                var track=Button(row,selected?"✓":"○",()=>{store.Toggle(key);dirty=true;},selected);Ui.Size((RectTransform)track.transform,w:32,flexW:0);track.interactable=store.Ready;
-                var label=Button(row,GamePins.Name(pin),()=>{MapBridge.Center(pin.m_pos);});label.interactable=MapBridge.CanCenter;
-                var edit=Button(row,MapBridge.OwnEditable(pin)?L("Edit","Изм.","Edit"):L("Info","Инфо","Info"),()=>OpenEditor(pin,pin.m_pos));
-                Ui.Size((RectTransform)edit.transform,w:54,flexW:0);
-            }
+            foreach(var pin in items)BuildPinRow(list,pin,false);
             var navigation=U.Row(list,"Pages",4);Ui.Size(navigation,h:30,flexH:0);
             var prev=Button(navigation,"‹",()=>{page=Math.Max(0,page-1);dirty=true;});prev.interactable=page>0;
             var number=U.Text(navigation,(page+1)+" / "+pages,TextRole.Caption,Tone.Muted,TextAlignmentOptions.Center,false);Ui.Size(number.rectTransform,w:60,h:30);
             var next=Button(navigation,"›",()=>{page=Math.Min(pages-1,page+1);dirty=true;});next.interactable=page+1<pages;
+        }
+        private void BuildPinRow(Transform parent,Minimap.PinData pin,bool inSearch)
+        {
+            var row=U.Row(parent,"Pin",4);Ui.Size(row,h:30,flexH:0);
+            string key=GamePins.Key(pin);bool selected=store.Contains(key);
+            var track=Button(row,selected?"✓":"○",()=>{store.Toggle(key);dirty=true;searchDirty=true;},selected);
+            Ui.Size((RectTransform)track.transform,w:32,flexW:0);track.interactable=store.Ready;
+            string name=GamePins.Name(pin);
+            if(inSearch)name+=" · "+(pin.m_save?Cat(pin.m_type):L("Farm","Ферма","Farm"));
+            var label=Button(row,name,()=>{if(inSearch)ShowResult(pin);else MapBridge.Center(pin.m_pos);});
+            label.interactable=MapBridge.CanCenter;
+            if(inSearch)
+            {
+                var t=label.GetComponentInChildren<TextMeshProUGUI>();t.enableAutoSizing=true;t.fontSizeMin=10;t.fontSizeMax=U.M.Body;t.overflowMode=TextOverflowModes.Ellipsis;
+            }
+            var edit=Button(row,MapBridge.OwnEditable(pin)?L("Edit","Изм.","Edit"):L("Info","Инфо","Info"),()=>{
+                if(inSearch)
+                {
+                    if(!Active||toolMode!=1||editing||LayerCardOpen)return;
+                    CloseTool();resumeSearchAfterEdit=true;
+                }
+                OpenEditor(pin,pin.m_pos);
+            });
+            Ui.Size((RectTransform)edit.transform,w:54,flexW:0);
         }
         private void OpenTool(int mode)
         {
@@ -797,11 +825,7 @@ namespace ValheimNavigation
             Ui.Set(toolStatus,L("Results: ","Найдено: ","Ergebnisse: ")+matches.Count+" · "+L("click to show","нажми, чтобы показать","zum Anzeigen klicken"));
             Ui.Clear(toolResults);
             foreach(var pin in matches.Skip(searchPage*SearchPageSize).Take(SearchPageSize))
-            {
-                var label=GamePins.Name(pin)+" · "+(pin.m_save?Cat(pin.m_type):L("Farm","Ферма","Farm"));
-                var b=Button(toolResults,label,()=>ShowResult(pin));
-                var t=b.GetComponentInChildren<TextMeshProUGUI>();t.enableAutoSizing=true;t.fontSizeMin=10;t.fontSizeMax=U.M.Body;t.overflowMode=TextOverflowModes.Ellipsis;
-            }
+                BuildPinRow(toolResults,pin,true);
             if(matches.Count==0)Text(toolResults,L("No matching pins","Ничего не найдено","Keine passenden Markierungen"),TextRole.Caption,Tone.Muted,30);
             var nav=U.Row(toolResults,"Search pages",4);Ui.Size(nav,h:30,flexH:0);
             var prev=Button(nav,"‹",()=>{searchPage--;searchDirty=true;});prev.interactable=searchPage>0;
@@ -821,6 +845,8 @@ namespace ValheimNavigation
         private void CloseEditor()
         {
             editing=false;nameInput=null;target=null;Remove(ref editor);Remove(ref scrim);dirty=true;
+            bool resume=resumeSearchAfterEdit;resumeSearchAfterEdit=false;
+            if(resume&&Active){toolMode=1;BuildTool();}
         }
         private static string ColorName(int id)
         {
@@ -976,6 +1002,7 @@ namespace ValheimNavigation
         internal void Hide()
         {
             CloseLayerCard();
+            resumeSearchAfterEdit=false;
             if(editing)CloseEditor();
             if(toolMode!=0)CloseTool();
             StopMeasure();goalView.Hide();layersView.Hide();farmSectorView.Hide();UpdateGoalButtons();

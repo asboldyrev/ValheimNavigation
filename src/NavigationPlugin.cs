@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","1.0.0")]
+    [BepInPlugin(Guid,"ValheimNavigation","1.1.0")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -24,12 +24,12 @@ namespace ValheimNavigation
         private TrackingStore store;
         internal PinColorStore Colors { get; private set; }
         internal ObservedLayers Layers { get; private set; }
-        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted;
+        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted,LayerGroupByBiome;
         internal ConfigEntry<bool>[] LayerKinds;
         internal ConfigEntry<int> LayerMarkerScale,LayerGroupRadius;
         private LayerObserver layerObserver;
         private string layerScope;
-        internal int LayerMask=>LayerKinds==null?0:Enumerable.Range(0,LayerKinds.Length).Where(i=>LayerKinds[i].Value).Aggregate(0,(mask,i)=>mask|(1<<i));
+        internal ulong LayerMask=>LayerKinds==null?0UL:Enumerable.Range(0,LayerKinds.Length).Where(i=>LayerKinds[i].Value).Aggregate(0UL,(mask,i)=>mask|LayerCatalog.Bit((LayerKind)i));
         internal bool LayerApiAvailable=>layerObserver!=null&&layerObserver.Available;
         internal bool LayerScopeCurrent=>!string.IsNullOrEmpty(layerScope)&&layerScope==GamePins.Scope();
         internal readonly TemporaryGoal<Vector3> Goal=new TemporaryGoal<Vector3>();
@@ -74,6 +74,7 @@ namespace ValheimNavigation
             LayersEnabled=Config.Bind("Layers","Enabled",false,"Collect and show locally observed resources.");
             LayerAllObserved=Config.Bind("Layers","Include unexplored",false,"Explicit opt-in: include observed objects behind map fog.");
             LayerShowDepleted=Config.Bind("Layers","Show depleted",false,"Show depleted or manually marked observed resources.");
+            LayerGroupByBiome=Config.Bind("Layers","Group by biome",true,"Group resource switches by their usual biome instead of resource category.");
             LayerKinds=LayerCatalog.Definitions.Select(d=>Config.Bind("Layers",d.En,LayerCatalog.DefaultVisible(d.Kind))).ToArray();
             LayerMarkerScale=Config.Bind("Layers","Marker scale",100,new ConfigDescription("Observed layer marker size",new AcceptableValueRange<int>(75,150)));
             LayerGroupRadius=Config.Bind("Layers","Grouping radius",48,new ConfigDescription("Same-kind group radius in map UI units",new AcceptableValueRange<int>(32,120)));
@@ -114,7 +115,7 @@ namespace ValheimNavigation
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 1.0.0 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 1.1.0 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
