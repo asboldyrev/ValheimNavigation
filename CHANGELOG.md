@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3 — experimental
+
+- Add a single opt-in minimap resource overlay using the same selected layer types, exploration and depleted filters as the large map. Six compact category colors, automatic zoom-dependent clustering and mixed-color sectors; no labels or extra vanilla pins.
+- Draw a passive batched overlay over the native minimap, below its existing markers, with indexed local resource queries and throttled regrouping. No new resource scans or network changes.
+
 ## 1.1.2 — experimental
 
 - Add a single cross-biome Storage group to both layer browsers, including the existing mountain seed chests and northern seed barrels without changing their IDs or config keys.

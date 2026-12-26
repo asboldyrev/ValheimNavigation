@@ -13,6 +13,8 @@ namespace ValheimNavigation
     internal static class MapBridge
     {
         private static readonly FieldInfo MapImage=AccessTools.Field(typeof(Minimap),"m_mapImageLarge");
+        private static readonly FieldInfo SmallMapImage=AccessTools.Field(typeof(Minimap),"m_mapImageSmall");
+        private static readonly MethodInfo WorldToMapPoint=AccessTools.Method(typeof(Minimap),"WorldToMapPoint",new[]{typeof(Vector3),typeof(float).MakeByRefType(),typeof(float).MakeByRefType()});
         private static readonly FieldInfo Filters=AccessTools.Field(typeof(Minimap),"m_visibleIconTypes");
         private static readonly FieldInfo Selected=AccessTools.Field(typeof(Minimap),"m_selectedType");
         private static readonly FieldInfo Offset=AccessTools.Field(typeof(Minimap),"m_mapOffset");
@@ -35,6 +37,22 @@ namespace ValheimNavigation
                 Dirty.SetValue(Minimap.instance,true);
         }
         internal static bool CanEdit=>SpriteFor!=null;
+        internal static bool SmallMapAvailable=>SmallMapImage!=null&&WorldToMapPoint!=null&&WorldToMapPoint.ReturnType==typeof(void);
+        internal static bool TrySmallMapImage(out RawImage image)
+        {
+            image=null;var map=Minimap.instance;
+            if(map==null||map.m_mode!=Minimap.MapMode.Small||!SmallMapAvailable)return false;
+            image=SmallMapImage.GetValue(map) as RawImage;
+            return image!=null&&image.isActiveAndEnabled&&image.rectTransform.rect.width>2&&image.rectTransform.rect.height>2;
+        }
+        internal static bool TryWorldMapUV(Vector3 point,out Vector2 uv)
+        {
+            uv=default;var map=Minimap.instance;
+            if(map==null||!SmallMapAvailable)return false;
+            var args=new object[]{point,0f,0f};WorldToMapPoint.Invoke(map,args);
+            if(!(args[1] is float x)||!(args[2] is float y)||float.IsNaN(x)||float.IsNaN(y)||float.IsInfinity(x)||float.IsInfinity(y))return false;
+            uv=new Vector2(x,y);return true;
+        }
         internal static bool TryRect(out Rect rect)
         {
             rect=default;

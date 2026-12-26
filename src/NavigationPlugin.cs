@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","1.1.2")]
+    [BepInPlugin(Guid,"ValheimNavigation","1.1.3")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -24,10 +24,11 @@ namespace ValheimNavigation
         private TrackingStore store;
         internal PinColorStore Colors { get; private set; }
         internal ObservedLayers Layers { get; private set; }
-        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted,LayerGroupByBiome;
+        internal ConfigEntry<bool> LayersEnabled,LayerAllObserved,LayerShowDepleted,LayerGroupByBiome,LayerShowOnMiniMap;
         internal ConfigEntry<bool>[] LayerKinds;
         internal ConfigEntry<int> LayerMarkerScale,LayerGroupRadius;
         private LayerObserver layerObserver;
+        private MiniMapLayersView miniMapLayers;
         private string layerScope;
         internal ulong LayerMask=>LayerKinds==null?0UL:Enumerable.Range(0,LayerKinds.Length).Where(i=>LayerKinds[i].Value).Aggregate(0UL,(mask,i)=>mask|LayerCatalog.Bit((LayerKind)i));
         internal bool LayerApiAvailable=>layerObserver!=null&&layerObserver.Available;
@@ -74,12 +75,14 @@ namespace ValheimNavigation
             LayersEnabled=Config.Bind("Layers","Enabled",false,"Collect and show locally observed resources.");
             LayerAllObserved=Config.Bind("Layers","Include unexplored",false,"Explicit opt-in: include observed objects behind map fog.");
             LayerShowDepleted=Config.Bind("Layers","Show depleted",false,"Show depleted or manually marked observed resources.");
+            LayerShowOnMiniMap=Config.Bind("Layers","Show on minimap",false,"Show selected observed resource types on the small map as compact category-colored clusters.");
             LayerGroupByBiome=Config.Bind("Layers","Group by biome",true,"Group resource switches by their usual biome instead of resource category.");
             LayerKinds=LayerCatalog.Definitions.Select(d=>Config.Bind("Layers",d.ConfigKey,LayerCatalog.DefaultVisible(d.Kind))).ToArray();
             LayerMarkerScale=Config.Bind("Layers","Marker scale",100,new ConfigDescription("Observed layer marker size",new AcceptableValueRange<int>(75,150)));
             LayerGroupRadius=Config.Bind("Layers","Grouping radius",48,new ConfigDescription("Same-kind group radius in map UI units",new AcceptableValueRange<int>(32,120)));
             Layers=new ObservedLayers(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","layers"),m=>Logger.LogWarning(m));
             layerObserver=new LayerObserver(this,m=>Logger.LogWarning(m));
+            miniMapLayers=new MiniMapLayersView(m=>Logger.LogWarning(m));
             compass=new CompassView(this);picker=new PinPicker(this,store);
             worldMap=new WorldMapView(this,store,m=>Logger.LogWarning(m));
             registration=ModCore.RegisterMod(Guid,"ValheimNavigation");
@@ -108,6 +111,7 @@ namespace ValheimNavigation
             s.AddToggle(FarmPins,()=>L("Include farm pins in list and compass","Метки ферм в списке и компасе","Farmmarkierungen in Liste und Kompass"));
             s=registration.AddSection(()=>L("Observed map layers","Слои карты","Beobachtete Kartenebenen"));
             s.AddToggle(LayersEnabled,()=>L("Collect and show resources","Собирать и показывать ресурсы","Ressourcen erfassen und anzeigen"));
+            s.AddToggle(LayerShowOnMiniMap,()=>L("Show selected resources on minimap","Показывать ресурсы на миникарте","Ausgewählte Ressourcen auf Minikarte anzeigen"));
             s.AddToggle(LayerAllObserved,()=>L("Include loaded objects behind fog","Объекты за туманом войны","Geladene Objekte hinter Nebel"));
             s.AddSlider(LayerMarkerScale,()=>L("Layer marker size","Размер обозначений слоёв","Größe der Ebenensymbole"),75,150,v=>v+"%");
             s.AddSlider(LayerGroupRadius,()=>L("Layer grouping radius","Радиус объединения слоёв","Gruppierungsradius"),32,120,v=>v+"");
@@ -115,7 +119,7 @@ namespace ValheimNavigation
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 1.1.2 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 1.1.3 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -142,16 +146,21 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();miniMapLayers.Reset();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){miniMapLayers.Reset();layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
                     FarmSectors.Refresh(LayersEnabled.Value&&LayerFarmSectors.Value&&EnhancedMap.Value&&GamePins.Large);
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 layerObserver.Tick(Layers,player.transform.position,LayersEnabled.Value,LayerAllObserved.Value);
+                // The small map uses exactly the large-map resource filter mask,
+                // fog and depleted rules. The compass and native pins are independent.
+                if(LayerShowOnMiniMap.Value&&LayersEnabled.Value&&Minimap.instance.m_mode==Minimap.MapMode.Small&&LayerScopeCurrent)
+                    miniMapLayers.Render(Layers,true,LayerMask,LayerAllObserved.Value,LayerShowDepleted.Value);
+                else miniMapLayers.Hide();
                 bool map=GamePins.Large;
                 if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)
                 {
@@ -172,10 +181,10 @@ namespace ValheimNavigation
             }
             catch(Exception e)
             {
-                compass.Hide();picker.Hide();worldMap?.Hide();
+                compass.Hide();picker.Hide();worldMap?.Hide();miniMapLayers?.Hide();
                 if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
             }
         }
-        private void OnDestroy(){store?.Flush();Colors?.Flush();layerObserver?.Dispose();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+        private void OnDestroy(){store?.Flush();Colors?.Flush();layerObserver?.Dispose();miniMapLayers?.Dispose();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
     }
 }

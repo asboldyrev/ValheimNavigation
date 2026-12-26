@@ -227,6 +227,43 @@ static class Program
             !LayerCatalog.Enabled(storageMask,LayerKind.Poteitr)&&LayerCatalog.Bit(LayerKind.LootPot)==(1UL<<62),"independent storage switches and high mask bits");
         Check(!ResourceAvailability.SupportsAutomatic(LayerKind.LootChest)&&!ResourceAvailability.SupportsAutomatic(LayerKind.LootBarrel)&&
             ResourceAvailability.SupportsAutomatic(LayerKind.LootCrate)&&ResourceAvailability.SupportsAutomatic(LayerKind.LootPot),"storage contents unknown, breakable crates and pots track destruction");
+        Check(MiniMapGrouping.Kind(LayerKind.Raspberry)==MiniMapKind.Plants&&
+            MiniMapGrouping.Kind(LayerKind.CarrotSeeds)==MiniMapKind.Plants&&MiniMapGrouping.Kind(LayerKind.Mushroom)==MiniMapKind.Plants&&
+            MiniMapGrouping.Kind(LayerKind.Copper)==MiniMapKind.Ore&&MiniMapGrouping.Kind(LayerKind.OatGranary)==MiniMapKind.Storage&&
+            MiniMapGrouping.Kind(LayerKind.LootPot)==MiniMapKind.Storage&&MiniMapGrouping.Kind(LayerKind.Root)==MiniMapKind.Special&&
+            MiniMapGrouping.Kind(LayerKind.FrostCave)==MiniMapKind.Locations&&MiniMapGrouping.Kind(LayerKind.Fortress)==MiniMapKind.Locations&&
+            MiniMapGrouping.Kind(LayerKind.Trader)==MiniMapKind.Locations&&MiniMapGrouping.Kind(LayerKind.GreydwarfNest)==MiniMapKind.Spawners,"minimap category palette");
+        var miniBerry=new ObservedPoint(LayerKind.Raspberry,0,0);
+        var miniSeed=new ObservedPoint(LayerKind.CarrotSeeds,5,0){AutomaticState=ResourceState.Picked};
+        var miniOre=new ObservedPoint(LayerKind.Copper,10,0){ManualDepleted=true};
+        var miniChest=new ObservedPoint(LayerKind.LootChest,30,0);
+        ulong miniMask=LayerCatalog.Bit(LayerKind.Raspberry)|LayerCatalog.Bit(LayerKind.CarrotSeeds)|LayerCatalog.Bit(LayerKind.Copper);
+        Check(MiniMapGrouping.Includes(miniBerry,miniMask,false)&&MiniMapGrouping.Includes(miniSeed,miniMask,false)&&
+            !MiniMapGrouping.Includes(miniOre,miniMask,false)&&MiniMapGrouping.Includes(miniOre,miniMask,true)&&
+            !MiniMapGrouping.Includes(miniChest,miniMask,true),"minimap uses identical kind mask and depleted visibility");
+        var miniCandidates=new[]{new LayerCandidate(miniOre,10,0),new LayerCandidate(miniChest,30,0),
+            new LayerCandidate(miniSeed,5,0),new LayerCandidate(miniBerry,0,0)};
+        var miniClusters=MiniMapGrouping.Build(miniCandidates);
+        int plantBit=1<<(int)MiniMapKind.Plants,oreBit=1<<(int)MiniMapKind.Ore;
+        Check(miniClusters.Count==2&&miniClusters[0].Anchor.World==miniBerry&&miniClusters[0].Count==3&&
+            miniClusters[0].Mixed&&miniClusters[0].Categories==(plantBit|oreBit)&&miniClusters[0].ActiveCategories==plantBit&&
+            miniClusters[1].Count==1&&!miniClusters[1].Mixed,"mixed cluster retains categories and inactive sectors");
+        Check(MiniMapGrouping.Build(miniCandidates.Where(c=>c.World!=miniOre&&c.World!=miniChest)).Single().Count==2&&
+            !MiniMapGrouping.Build(miniCandidates.Where(c=>c.World!=miniOre&&c.World!=miniChest)).Single().Mixed,"different plant kinds combine in one category");
+        Check(MiniMapGrouping.Build(miniCandidates.Select(c=>new LayerCandidate(c.World,c.X*4,c.Y*4))).Count==4,"zoom-in splits clusters");
+        var miniPanned=MiniMapGrouping.Build(miniCandidates.Select(c=>new LayerCandidate(c.World,c.X-123,c.Y+77)));
+        Check(miniPanned.Select(c=>c.Anchor.World).SequenceEqual(miniClusters.Select(c=>c.Anchor.World))&&miniPanned.Select(c=>c.Count).SequenceEqual(miniClusters.Select(c=>c.Count)),"pan preserves anchors and clusters");
+        Check(MiniMapProjection.TryCreate(.5,.5,.0001,0,0,.0001,.4,.4,.2,.2,-100,-100,200,200,out var miniProjection),"minimap affine UV projection");
+        miniProjection.Project(100,50,out var miniX,out var miniY);
+        miniProjection.World(miniX,miniY,out var miniWX,out var miniWZ);
+        Check(Math.Abs(miniX-10)<1e-8&&Math.Abs(miniY-5)<1e-8&&Math.Abs(miniWX-100)<1e-8&&Math.Abs(miniWZ-50)<1e-8,"projection and inverse follow actual image bounds");
+        Check(MiniMapProjection.TryCreate(.5,.5,.0001,0,0,.0001,.45,.45,.1,.1,-100,-100,200,200,out var miniZoom),"minimap zoom projection");
+        miniZoom.Project(100,50,out var miniZoomX,out var miniZoomY);
+        Check(!miniProjection.SameScale(miniZoom)&&Math.Abs(miniZoomX-20)<1e-8&&Math.Abs(miniZoomY-10)<1e-8,"zoom doubles local separation");
+        Check(MiniMapProjection.TryCreate(.5,.5,.0001,0,0,.0001,.41,.4,.2,.2,-100,-100,200,200,out var miniPan)&&
+            miniProjection.SameScale(miniPan)&&Math.Abs(miniPan.PanSquared(miniProjection)-100)<1e-6,"UV movement pans without scale change");
+        Check(!MiniMapProjection.TryCreate(.5,.5,0,0,0,0,.4,.4,.2,.2,-100,-100,200,200,out _)&&
+            !MiniMapProjection.TryCreate(.5,.5,.0001,0,0,.0001,.4,.4,0,.2,-100,-100,200,200,out _),"reject singular frame and invalid UV span");
         Check(LayerCatalog.Categories.SelectMany(LayerCatalog.InCategory).OrderBy(k=>k).SequenceEqual(LayerCatalog.Kinds),"category groups exclude retired IDs");
         Check(LayerCatalog.Definitions.Select(d=>d.Kind).Distinct().Count()==LayerCatalog.Definitions.Length,"unique kind IDs");
         Check(LayerCatalog.Kinds.Count(LayerCatalog.DefaultVisible)==3,"new layers opt-in");
