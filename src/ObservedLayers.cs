@@ -9,9 +9,9 @@ using System.Text;
 namespace ValheimNavigation
 {
     // Append-only IDs: original stored IDs 0,1,2 stay intact.
-    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55, WildBeehive=56, MountainOnionChest=57, Poteitr=58 }
-    internal enum LayerBiome { Meadows, BlackForest, Swamp, Mountains, Plains, Mistlands, Ashlands, DeepNorth, Shared }
-    internal enum LayerCategory { Ore, Special, Plants, Dungeon, Settlement, Spawner, Landmark }
+    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55, WildBeehive=56, MountainOnionChest=57, Poteitr=58, LootChest=59, LootBarrel=60, LootCrate=61, LootPot=62 }
+    internal enum LayerBiome { Meadows, BlackForest, Swamp, Mountains, Plains, Mistlands, Ashlands, DeepNorth, Shared, Storage }
+    internal enum LayerCategory { Ore, Special, Plants, Dungeon, Settlement, Spawner, Landmark, Storage }
     internal sealed class LayerDefinition
     {
         internal readonly LayerKind Kind;
@@ -80,13 +80,18 @@ namespace ValheimNavigation
             new LayerDefinition(LayerKind.AshRuins,LayerCategory.Settlement,"Ashlands ruins","Руины Пепельных земель","Aschlandruinen",null,"C9A88D",true,"CharredTowerRuins1","CharredTowerRuins1_dvergr","CharredTowerRuins2"),
             new LayerDefinition(LayerKind.MorgenHole,LayerCategory.Dungeon,"Morgen holes","Логова моргенов","Morgenhöhlen",null,"BD9CB2",true,"MorgenHole1","MorgenHole2","MorgenHole3"),
             new LayerDefinition(LayerKind.NorthVillage,LayerCategory.Settlement,"Northern villages","Северные деревни","Norddörfer",null,"C4C8D9",true,"NorthVillage"),
-            new LayerDefinition(LayerKind.OatGranary,LayerCategory.Special,"Oat and poteitr seed barrels","Бочки с семенами овса и картофеля","Fässer mit Hafer- und Poteitrsamen","OatSeeds","E9D1A4",false,"loot_deepNorth_Granary"),
+            new LayerDefinition(LayerKind.OatGranary,LayerCategory.Storage,"Oat and poteitr seed barrels","Бочки с семенами овса и картофеля","Fässer mit Hafer- und Poteitrsamen","OatSeeds","E9D1A4",false,"loot_deepNorth_Granary"),
             // Retired tree IDs 54 and 55: never reuse IDs or reinterpret old records.
             new LayerDefinition(LayerKind.Timberwood,LayerCategory.Special,"Timber trees","Северная древесина (деревья)","Timberbäume",null,"AFC9C0",false),
             new LayerDefinition(LayerKind.Ashwood,LayerCategory.Special,"Scorched trees","Обугленные деревья","Verkohlte Bäume",null,"BCA48E",false),
             new LayerDefinition(LayerKind.WildBeehive,LayerCategory.Special,"Wild beehives","Дикие ульи","Wilde Bienenstöcke","QueenBee","EBC76A",false,"Beehive"),
-            new LayerDefinition(LayerKind.MountainOnionChest,LayerCategory.Special,"Mountain chests (onion seeds)","Горные сундуки (семена лука)","Gebirgstruhen (Zwiebelsamen)","OnionSeeds","E1C28E",false,"TreasureChest_mountains"),
-            new LayerDefinition(LayerKind.Poteitr,LayerCategory.Plants,"Poteitr crops","Картофель (посадки)","Poteitr-Pflanzen","Poteitr","C6BA8F",false,"Pickable_Poteitr")
+            new LayerDefinition(LayerKind.MountainOnionChest,LayerCategory.Storage,"Mountain chests (onion seeds)","Горные сундуки (семена лука)","Gebirgstruhen (Zwiebelsamen)","OnionSeeds","E1C28E",false,"TreasureChest_mountains"),
+            new LayerDefinition(LayerKind.Poteitr,LayerCategory.Plants,"Poteitr crops","Картофель (посадки)","Poteitr-Pflanzen","Poteitr","C6BA8F",false,"Pickable_Poteitr"),
+            // Fixed world loot only. Exclude player storage, buried chests and mobile cargo.
+            new LayerDefinition(LayerKind.LootChest,LayerCategory.Storage,"Other loot chests","Прочие сундуки","Weitere Beutetruhen",null,"EAC28C",false,"TreasureChest_ashland_stone","TreasureChest_blackforest","TreasureChest_charredfortress","TreasureChest_deepnorth_village","TreasureChest_dvergr_loose_stone","TreasureChest_dvergrtower","TreasureChest_dvergrtown","TreasureChest_fCrypt","TreasureChest_forestcrypt","TreasureChest_forestcrypt_hildir","TreasureChest_heath","TreasureChest_heath_hildir","TreasureChest_meadows","TreasureChest_meadows_01","TreasureChest_meadows_02","TreasureChest_meadows_combat","TreasureChest_morkhalla","TreasureChest_mountaincave","TreasureChest_mountaincave_hildir","TreasureChest_plains_stone","TreasureChest_plainsfortress_hildir","TreasureChest_sunkencrypt","TreasureChest_swamp","TreasureChest_trollcave","loot_chest_stone","loot_chest_wood","Morkhalla_ChestAncient"),
+            new LayerDefinition(LayerKind.LootBarrel,LayerCategory.Storage,"Other loot barrels","Прочие бочки","Weitere Beutefässer",null,"C9A779",false,"loot_deepNorth_TimberHall","dvergrprops_barrel"),
+            new LayerDefinition(LayerKind.LootCrate,LayerCategory.Storage,"Loot crates","Ящики с добычей","Beutekisten",null,"B8C6D9",false,"dvergrprops_crate","dvergrprops_crate_ashlands","dvergrprops_crate_long"),
+            new LayerDefinition(LayerKind.LootPot,LayerCategory.Storage,"Ancient pots","Древние сосуды","Uralte Gefäße",null,"EDA78B",false,"ashland_pot1_green","ashland_pot1_red","ashland_pot2_green","ashland_pot2_red","ashland_pot3_green","ashland_pot3_red")
         };
         internal static readonly LayerKind[] Kinds=Definitions.Where(d=>!Retired(d.Kind)).Select(d=>d.Kind).ToArray();
         internal static readonly LayerBiome[] Biomes=(LayerBiome[])Enum.GetValues(typeof(LayerBiome));
@@ -103,22 +108,24 @@ namespace ValheimNavigation
             return PrefabKinds.TryGetValue(name,out kind);
         }
         internal static IEnumerable<LayerKind> InCategory(LayerCategory category)=>Definitions.Where(d=>Valid(d.Kind)&&d.Category==category).Select(d=>d.Kind);
-        // One home group per kind; shared resources keep one visibility toggle.
+        // One home group per kind; storage is a single group across all biomes.
         internal static LayerBiome Biome(LayerKind kind)
         {
             switch(kind)
             {
+                case LayerKind.OatGranary:case LayerKind.MountainOnionChest:case LayerKind.LootChest:
+                case LayerKind.LootBarrel:case LayerKind.LootCrate:case LayerKind.LootPot:return LayerBiome.Storage;
                 case LayerKind.Raspberry:case LayerKind.Dandelion:case LayerKind.WildBeehive:return LayerBiome.Meadows;
                 case LayerKind.Copper:case LayerKind.Tin:case LayerKind.Blueberry:case LayerKind.CarrotSeeds:case LayerKind.Burial:case LayerKind.GreydwarfNest:return LayerBiome.BlackForest;
                 case LayerKind.TurnipSeeds:case LayerKind.BogIron:case LayerKind.SunkenCrypt:case LayerKind.Surtling:return LayerBiome.Swamp;
-                case LayerKind.Silver:case LayerKind.Obsidian:case LayerKind.DragonEgg:case LayerKind.FrostCave:case LayerKind.MountainOnionChest:return LayerBiome.Mountains;
+                case LayerKind.Silver:case LayerKind.Obsidian:case LayerKind.DragonEgg:case LayerKind.FrostCave:return LayerBiome.Mountains;
                 case LayerKind.Cloudberry:case LayerKind.Barley:case LayerKind.Flax:case LayerKind.GoblinVillage:return LayerBiome.Plains;
                 case LayerKind.Root:case LayerKind.Skull:case LayerKind.JotunPuffs:case LayerKind.Magecap:case LayerKind.InfestedMine:case LayerKind.Dvergr:return LayerBiome.Mistlands;
                 case LayerKind.Fiddlehead:case LayerKind.SmokePuff:case LayerKind.Vineberry:case LayerKind.Sulfur:
                 case LayerKind.Flametal:case LayerKind.Proustite:case LayerKind.Grausten:case LayerKind.VoltureEgg:case LayerKind.CharredSkull:
                 case LayerKind.Fortress:case LayerKind.AshRuins:case LayerKind.MorgenHole:return LayerBiome.Ashlands;
                 case LayerKind.Lingonberry:case LayerKind.KaleSeeds:case LayerKind.OatSeeds:case LayerKind.Kale:case LayerKind.GoldOre:
-                case LayerKind.Ice:case LayerKind.Snowball:case LayerKind.NorthVillage:case LayerKind.OatGranary:case LayerKind.Poteitr:return LayerBiome.DeepNorth;
+                case LayerKind.Ice:case LayerKind.Snowball:case LayerKind.NorthVillage:case LayerKind.Poteitr:return LayerBiome.DeepNorth;
                 default:return LayerBiome.Shared;
             }
         }
@@ -139,7 +146,8 @@ namespace ValheimNavigation
             return category==LayerCategory.Ore||category==LayerCategory.Plants||
                 kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile||
                 kind==LayerKind.Sulfur||kind==LayerKind.Proustite||kind==LayerKind.Grausten||kind==LayerKind.VoltureEgg||
-                kind==LayerKind.CharredSkull||kind==LayerKind.Ice||kind==LayerKind.Snowball||kind==LayerKind.DragonEgg||kind==LayerKind.WildBeehive;
+                kind==LayerKind.CharredSkull||kind==LayerKind.Ice||kind==LayerKind.Snowball||kind==LayerKind.DragonEgg||kind==LayerKind.WildBeehive||
+                kind==LayerKind.LootCrate||kind==LayerKind.LootPot;
         }
         internal static bool Valid(ResourceState state)=>(int)state>=0&&(int)state<=3;
         internal static bool Visible(ObservedPoint point,bool showDepleted)=>showDepleted||point.State!=ResourceState.Depleted;

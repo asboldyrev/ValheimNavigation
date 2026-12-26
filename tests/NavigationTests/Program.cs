@@ -181,7 +181,7 @@ static class Program
         }
         finally{if(Directory.Exists(skullDir))Directory.Delete(skullDir,true);}
         Check((int)LayerKind.Copper==0&&(int)LayerKind.Root==1&&(int)LayerKind.Skull==2,"stable original layer IDs");
-        Check((int)LayerKind.Fortress==26&&(int)LayerKind.OatGranary==53&&(int)LayerKind.WildBeehive==56&&LayerCatalog.Kinds.Length==57&&LayerCatalog.Definitions.Length<=64,"append-only IDs and 64-bit mask capacity");
+        Check((int)LayerKind.Fortress==26&&(int)LayerKind.OatGranary==53&&(int)LayerKind.WildBeehive==56&&LayerCatalog.Kinds.Length==61&&LayerCatalog.Definitions.Length<=64,"append-only IDs and 64-bit mask capacity");
         Check(LayerCatalog.Definitions.Select(d=>(int)d.Kind).SequenceEqual(Enumerable.Range(0,LayerCatalog.Definitions.Length)),"catalog indices match persisted IDs");
         ulong layerMask=LayerCatalog.Bit(LayerKind.Copper)|LayerCatalog.Bit(LayerKind.Flametal)|LayerCatalog.Bit(LayerKind.Lingonberry)|LayerCatalog.Bit(LayerKind.Poteitr);
         Check(LayerCatalog.Enabled(layerMask,LayerKind.Copper)&&LayerCatalog.Enabled(layerMask,LayerKind.Flametal)&&
@@ -208,10 +208,25 @@ static class Program
             LayerCatalog.Get(granary).ConfigKey=="Oat seed granaries","shared seed barrel and config compatibility");
         Check(LayerCatalog.TryKind("Pickable_Poteitr(Clone)",out var potato)&&potato==LayerKind.Poteitr&&
             !LayerCatalog.TryKind("Poteitr",out _)&&!LayerCatalog.TryKind("PoteitrSeeds",out _),"cultivated crop only");
-        Check(LayerCatalog.Biome(hive)==LayerBiome.Meadows&&LayerCatalog.Biome(onionChest)==LayerBiome.Mountains&&
+        Check(LayerCatalog.Biome(hive)==LayerBiome.Meadows&&LayerCatalog.Biome(onionChest)==LayerBiome.Storage&&
             LayerCatalog.Biome(potato)==LayerBiome.DeepNorth,"new home groups");
         Check(ResourceAvailability.SupportsAutomatic(hive)&&ResourceAvailability.SupportsAutomatic(potato)&&
             !ResourceAvailability.SupportsAutomatic(onionChest)&&!ResourceAvailability.SupportsAutomatic(granary),"no automatic claim of chest contents");
+        var storageKinds=new[]{LayerKind.OatGranary,LayerKind.MountainOnionChest,LayerKind.LootChest,LayerKind.LootBarrel,LayerKind.LootCrate,LayerKind.LootPot};
+        Check(LayerCatalog.InBiome(LayerBiome.Storage).SequenceEqual(storageKinds)&&
+            LayerCatalog.InCategory(LayerCategory.Storage).SequenceEqual(storageKinds),"one global storage group in both browsers");
+        Check(LayerCatalog.Get(onionChest).ConfigKey=="Mountain chests (onion seeds)"&&
+            LayerCatalog.Get(granary).ConfigKey=="Oat seed granaries","storage regrouping preserves settings keys");
+        Check(new[]{"TreasureChest_ashland_stone","TreasureChest_blackforest","TreasureChest_charredfortress","TreasureChest_deepnorth_village","TreasureChest_dvergr_loose_stone","TreasureChest_dvergrtower","TreasureChest_dvergrtown","TreasureChest_fCrypt","TreasureChest_forestcrypt","TreasureChest_forestcrypt_hildir","TreasureChest_heath","TreasureChest_heath_hildir","TreasureChest_meadows","TreasureChest_meadows_01","TreasureChest_meadows_02","TreasureChest_meadows_combat","TreasureChest_morkhalla","TreasureChest_mountaincave","TreasureChest_mountaincave_hildir","TreasureChest_plains_stone","TreasureChest_plainsfortress_hildir","TreasureChest_sunkencrypt","TreasureChest_swamp","TreasureChest_trollcave","loot_chest_stone","loot_chest_wood","Morkhalla_ChestAncient"}.All(p=>LayerCatalog.TryKind(p+"(Clone)",out var k)&&k==LayerKind.LootChest),"world chest whitelist across biomes");
+        Check(new[]{"loot_deepNorth_TimberHall","dvergrprops_barrel"}.All(p=>LayerCatalog.TryKind(p,out var k)&&k==LayerKind.LootBarrel),"world barrel whitelist");
+        Check(new[]{"dvergrprops_crate","dvergrprops_crate_ashlands","dvergrprops_crate_long"}.All(p=>LayerCatalog.TryKind(p,out var k)&&k==LayerKind.LootCrate),"world crate whitelist");
+        Check(new[]{"ashland_pot1_green","ashland_pot1_red","ashland_pot2_green","ashland_pot2_red","ashland_pot3_green","ashland_pot3_red"}.All(p=>LayerCatalog.TryKind(p,out var k)&&k==LayerKind.LootPot),"world pot whitelist");
+        Check(new[]{"piece_chest_wood","piece_chest","piece_chest_blackmetal","piece_chest_barrel","CargoCrate","Chest","barrell","TreasureChest_meadows_buried","TreasureChest_memorial_buried","TreasureChest_unknown"}.All(p=>!LayerCatalog.TryKind(p,out _)),"no player storage, mobile cargo, buried or guessed chest prefabs");
+        var storageMask=storageKinds.Aggregate(0UL,(m,k)=>m|LayerCatalog.Bit(k));
+        Check(storageKinds.All(k=>LayerCatalog.Enabled(storageMask,k)&&!LayerCatalog.DefaultVisible(k))&&
+            !LayerCatalog.Enabled(storageMask,LayerKind.Poteitr)&&LayerCatalog.Bit(LayerKind.LootPot)==(1UL<<62),"independent storage switches and high mask bits");
+        Check(!ResourceAvailability.SupportsAutomatic(LayerKind.LootChest)&&!ResourceAvailability.SupportsAutomatic(LayerKind.LootBarrel)&&
+            ResourceAvailability.SupportsAutomatic(LayerKind.LootCrate)&&ResourceAvailability.SupportsAutomatic(LayerKind.LootPot),"storage contents unknown, breakable crates and pots track destruction");
         Check(LayerCatalog.Categories.SelectMany(LayerCatalog.InCategory).OrderBy(k=>k).SequenceEqual(LayerCatalog.Kinds),"category groups exclude retired IDs");
         Check(LayerCatalog.Definitions.Select(d=>d.Kind).Distinct().Count()==LayerCatalog.Definitions.Length,"unique kind IDs");
         Check(LayerCatalog.Kinds.Count(LayerCatalog.DefaultVisible)==3,"new layers opt-in");

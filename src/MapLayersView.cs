@@ -38,6 +38,7 @@ namespace ValheimNavigation
                 case LayerCategory.Dungeon:return NavigationPlugin.L("Dungeons","Подземелья","Verliese");
                 case LayerCategory.Settlement:return NavigationPlugin.L("Settlements","Поселения","Siedlungen");
                 case LayerCategory.Spawner:return NavigationPlugin.L("Spawners","Спавнеры","Spawner");
+                case LayerCategory.Storage:return NavigationPlugin.L("Storage","Хранилища","Lagerbehälter");
                 default:return NavigationPlugin.L("Landmarks","Особые локации","Besondere Orte");
             }
         }
@@ -53,6 +54,7 @@ namespace ValheimNavigation
                 case LayerBiome.Mistlands:return NavigationPlugin.L("Mistlands","Туманные земли","Nebelande");
                 case LayerBiome.Ashlands:return NavigationPlugin.L("Ashlands","Пепельные земли","Aschlande");
                 case LayerBiome.DeepNorth:return NavigationPlugin.L("Deep North","Дальний север","Hoher Norden");
+                case LayerBiome.Storage:return NavigationPlugin.L("Storage","Хранилища","Lagerbehälter");
                 default:return NavigationPlugin.L("Multiple biomes","Несколько биомов","Mehrere Biome");
             }
         }

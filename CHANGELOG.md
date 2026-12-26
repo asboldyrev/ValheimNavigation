@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 — experimental
+
+- Add a single cross-biome Storage group to both layer browsers, including the existing mountain seed chests and northern seed barrels without changing their IDs or config keys.
+- Add four independently selectable world-loot layers: other chests, other barrels, crates and ancient pots. Player storage, moving cargo and buried treasure are excluded; openable contents are never inspected. Confirmed destruction of crates and pots can mark them depleted.
+- Preserve the local/explored observation scope, existing coordinate/state format and opt-in visibility of new layers.
+
 ## 1.1.1 — experimental
 
 - Add wild beehives (not player-built hives), mountain loot chests as possible onion seed sources, and cultivated Poteitr plants.

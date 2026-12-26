@@ -119,7 +119,7 @@ namespace ValheimNavigation
             var destructible=view.GetComponent<Destructible>();
             bool replacement=destructible!=null&&(SpawnAfterDestroy==null||SpawnAfterDestroy.GetValue(destructible) is GameObject successor&&successor!=null);
             if(kind==LayerKind.GreydwarfNest||kind==LayerKind.BonePile||
-                (kind==LayerKind.WildBeehive&&view.GetComponent<WearNTear>()!=null)||
+                ((kind==LayerKind.WildBeehive||kind==LayerKind.LootCrate||kind==LayerKind.LootPot)&&view.GetComponent<WearNTear>()!=null)||
                 view.GetComponent<MineRock>()!=null||view.GetComponent<MineRock5>()!=null||destructible!=null)
             {
                 canTrack=!replacement;
