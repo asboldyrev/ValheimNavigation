@@ -18,7 +18,7 @@ Player and cursor X/Z coordinates, copy controls, category filters, pin list, se
 
 ### Pin editor and search
 
-Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name, center the map on them, track them on the compass or open the same editor/info dialog directly from results. Saving or cancelling an edit returns to the current search. Shift+left click on a visible saved map pin opens the same editor/info dialog; normal left clicks still cross pins out.
+Create or edit your own standard pins, choose local colors, mark completed pins and select compass targets. Find existing pins by name, center the map on them, track them on the compass or open the same editor/info dialog directly from results. Saving or cancelling an edit returns to the current search. Shift+left click on a visible saved map pin opens the same editor/info dialog; normal left clicks still cross pins out. Renaming an existing owned saved pin updates the original native pin, not a duplicate. Shared and automatic pins remain read-only.
 
 ![Standard pin editor with colors and tracking](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/03-pin-editor.webp)
 
@@ -102,7 +102,7 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.1.4/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.1.5/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 

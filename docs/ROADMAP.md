@@ -49,3 +49,5 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 1.0.0 preserves all tested runtime features and configuration keys; settings labels/order, public documentation and packaging updated. Thunderstore upload is a separate manual step. No deferred features implemented.
 
 1.1.4 incorporates the author-tested 1.1 development series: 61 active observed types, biome/type filters and shared storage, optional minimap clusters and color legend, and direct edit/track actions for saved pins and search results. The release package retains client-only behavior, existing dependency versions, local persistence and default opt-in collection. Thunderstore upload remains a separate manual step; previously deferred ideas remain deferred.
+
+1.1.5 fixes saving edited names of existing owned native pins and refreshing their map labels. The author confirmed the fix in-game. No new features, dependencies, storage migrations or deferred roadmap changes. Thunderstore upload remains a separate manual step.
