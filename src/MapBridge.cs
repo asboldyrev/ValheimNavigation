@@ -24,6 +24,15 @@ namespace ValheimNavigation
         private static readonly MethodInfo ScreenPoint=AccessTools.Method(typeof(Minimap),"ScreenToWorldPoint",new[]{typeof(Vector3)});
         private static readonly MethodInfo Filter=AccessTools.Method(typeof(Minimap),"ToggleIconFilter",new[]{typeof(Minimap.PinType)});
         private static readonly MethodInfo SpriteFor=AccessTools.Method(typeof(Minimap),"GetSprite",new[]{typeof(Minimap.PinType)});
+        private static readonly FieldInfo NameData=AccessTools.Field(typeof(Minimap.PinData),"m_NamePinData");
+        private static readonly FieldInfo NameRoot=AccessTools.Field(typeof(Minimap),"m_pinNameRootLarge");
+        private static readonly ConstructorInfo NameConstructor=NameData?.FieldType.GetConstructor(
+            BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance,null,new[]{typeof(Minimap.PinData)},null);
+        private static readonly MethodInfo CreateName=NameRoot==null?null:typeof(Minimap)
+            .GetMethods(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)
+            .FirstOrDefault(m=>m.Name=="CreateMapNamePin"&&m.GetParameters().Length==2&&
+                m.GetParameters()[0].ParameterType==typeof(Minimap.PinData)&&
+                m.GetParameters()[1].ParameterType.IsAssignableFrom(NameRoot.FieldType));
         internal static readonly Minimap.PinType[] Standard={Minimap.PinType.Icon0,Minimap.PinType.Icon1,Minimap.PinType.Icon2,Minimap.PinType.Icon3,Minimap.PinType.Icon4};
         internal static bool IsStandard(Minimap.PinType type)=>Array.IndexOf(Standard,type)>=0;
         internal static Minimap.PinType SelectedType=>Selected?.GetValue(Minimap.instance) is Minimap.PinType type?type:Minimap.PinType.Icon3;
@@ -174,22 +183,110 @@ namespace ValheimNavigation
             if(!GamePins.Large||!IsStandard(type))return null;
             return Minimap.instance.AddPin(pos,type,name,true,done);
         }
-        internal static bool Edit(Minimap.PinData pin,Minimap.PinType type,string name,bool done)
+        private static object NameMember(object data,string member)
+        {
+            if(data==null)return null;
+            return AccessTools.Property(data.GetType(),member)?.GetValue(data,null)??
+                AccessTools.Field(data.GetType(),member)?.GetValue(data);
+        }
+        private static void RemoveNameObject(object data,GameObject except=null)
+        {
+            var go=NameMember(data,"PinNameGameObject") as GameObject;
+            if(go!=null&&go!=except)
+            {
+                go.SetActive(false);
+                UnityEngine.Object.Destroy(go);
+            }
+        }
+        // m_name is the value serialized by Valheim. PinNameData is only the
+        // runtime presentation cache; do not remove/re-add the actual pin.
+        // Recreate that cache using the native constructor/label factory, so
+        // old, unnamed, hidden and already named native pins follow one path.
+        private static void RefreshName(Minimap.PinData pin,bool changed,Action<string> warn)
+        {
+            object old=null,fresh=null;
+            bool swapped=false;
+            try
+            {
+                old=NameData?.GetValue(pin);
+                if(string.IsNullOrEmpty(pin.m_name))
+                {
+                    if(NameData!=null&&old!=null)
+                    {
+                        NameData.SetValue(pin,null);
+                        RemoveNameObject(old);
+                    }
+                    return;
+                }
+                var existingText=NameMember(old,"PinNameText") as TMP_Text;
+                var iconRect=MapPinScale.IconRect(pin);
+                bool rendered=iconRect!=null&&iconRect.gameObject.activeInHierarchy;
+                var root=NameRoot?.GetValue(Minimap.instance) as RectTransform;
+                // Update unchanged, currently rendered labels without rebuilding
+                // them, but allocate a native cache for pins lacking a label.
+                if(!changed&&existingText!=null)
+                {existingText.text=GamePins.Name(pin);return;}
+                // On an unfamiliar game build keep the current cache. The saved
+                // name is still correct, and UpdatePins can refresh it later.
+                if(NameData==null||NameConstructor==null||(rendered&&(CreateName==null||root==null)))
+                {
+                    if(existingText!=null)existingText.text=GamePins.Name(pin);
+                    return;
+                }
+                fresh=NameConstructor.Invoke(new object[]{pin});
+                NameData.SetValue(pin,fresh);swapped=true;
+                if(rendered)
+                {
+                    CreateName.Invoke(Minimap.instance,new object[]{pin,root});
+                    var text=NameMember(fresh,"PinNameText") as TMP_Text;
+                    if(text==null)throw new InvalidOperationException("Native name label was not created.");
+                    text.text=GamePins.Name(pin);
+                }
+                RemoveNameObject(old,NameMember(fresh,"PinNameGameObject") as GameObject);
+            }
+            catch(Exception e)
+            {
+                // A presentation error must not roll back a successful native
+                // rename or prevent migration of local tracking/color keys.
+                try
+                {
+                    if(swapped){NameData.SetValue(pin,old);RemoveNameObject(fresh,NameMember(old,"PinNameGameObject") as GameObject);}
+                    var text=NameMember(old,"PinNameText") as TMP_Text;
+                    if(text!=null)text.text=string.IsNullOrEmpty(pin.m_name)?"":GamePins.Name(pin);
+                }
+                catch(Exception fallback){warn("Native pin label fallback: "+fallback.Message);}
+                warn("Native pin label refresh: "+e.Message);
+            }
+        }
+        internal static bool Edit(Minimap.PinData pin,Minimap.PinType type,string name,bool done,Action<string> warn)
         {
             if(!GamePins.Large||!CanEdit||!OwnEditable(pin)||!IsStandard(type)||!GamePins.ReadSaved().Contains(pin))return false;
-            var sprite=Icon(type);if(sprite==null)return false;
-            pin.m_name=name;pin.m_type=type;pin.m_icon=sprite;pin.m_checked=done;
-            var icon=AccessTools.Field(typeof(Minimap.PinData),"m_iconElement")?.GetValue(pin) as Image;
-            if(icon!=null)icon.sprite=sprite;
-            var checkedGo=AccessTools.Field(typeof(Minimap.PinData),"m_checkedElement")?.GetValue(pin) as GameObject;
-            if(checkedGo!=null)checkedGo.SetActive(done);
-            var data=AccessTools.Field(typeof(Minimap.PinData),"m_NamePinData")?.GetValue(pin);
-            if(data!=null)
+            // Do not require a sprite lookup merely to rename an existing pin.
+            bool typeChanged=pin.m_type!=type;
+            var sprite=typeChanged?Icon(type):pin.m_icon;
+            if(typeChanged&&sprite==null)return false;
+            bool nameChanged=!string.Equals(pin.m_name,name,StringComparison.Ordinal);
+            // Change the original saved pin in place, preserving the position,
+            // author, owner, saved flag and any other native metadata.
+            pin.m_name=name;pin.m_type=type;pin.m_checked=done;
+            if(typeChanged)pin.m_icon=sprite;
+            try
             {
-                var text=(AccessTools.Property(data.GetType(),"PinNameText")?.GetValue(data,null)??AccessTools.Field(data.GetType(),"PinNameText")?.GetValue(data)) as TMP_Text;
-                if(text!=null)text.text=GamePins.Name(pin);
+                if(typeChanged)
+                {
+                    var icon=AccessTools.Field(typeof(Minimap.PinData),"m_iconElement")?.GetValue(pin) as Image;
+                    if(icon!=null)icon.sprite=sprite;
+                }
+                var checkedGo=AccessTools.Field(typeof(Minimap.PinData),"m_checkedElement")?.GetValue(pin) as GameObject;
+                if(checkedGo!=null)checkedGo.SetActive(done);
             }
-            Dirty?.SetValue(Minimap.instance,true);
+            catch(Exception e){warn("Native pin icon/check refresh: "+e.Message);}
+            RefreshName(pin,nameChanged,warn);
+            try
+            {
+                if(Dirty!=null&&Dirty.FieldType==typeof(bool))Dirty.SetValue(Minimap.instance,true);
+            }
+            catch(Exception e){warn("Native pin update flag: "+e.Message);}
             return true;
         }
     }

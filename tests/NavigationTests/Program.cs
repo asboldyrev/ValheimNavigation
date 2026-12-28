@@ -7,6 +7,12 @@ static class Program
     static void Check(bool v,string label){if(!v)throw new Exception(label);}
     static void Main()
     {
+        Check(PinEditName.Latest("Ванильная метка","Новое имя")=="Новое имя","use live input when callback is stale");
+        Check(PinEditName.Latest("Старое имя","")=="","explicit blank name is retained");
+        Check(PinEditName.Latest("Черновик",null)=="Черновик","preserve draft when UI is rebuilt");
+        Check(PinEditName.Latest(null,null)=="","missing names normalize to empty");
+        Check(PinEditName.Clean(PinEditName.Latest("Old","  Новый <дом>  "))=="Новый дом","rename sanitizes current input");
+        Check(PinEditName.Clean(PinEditName.Latest("Old",""))=="","clear a previously named pin");
         var press=new MapSelectionPress();
         Check(!press.Blocks(0)&&!press.Captured,"ordinary clicks not consumed");
         press.Begin(10,20,"world-a");press.Update(14,22,"world-a",true);

@@ -136,9 +136,9 @@ namespace ValheimNavigation
         private const int SearchPageSize=6;
         private readonly List<RectTransform> blockers=new List<RectTransform>();
         private List<Minimap.PinData> available=new List<Minimap.PinData>();
-        private bool expanded,editing,newPin,tracked,done,dirty=true,broken;
+        private bool expanded,editing,newPin,editorEditable,tracked,done,dirty=true,broken;
         private int page,category=-1;
-        private string frameKey="",filterKey="",listKey="",draft="",originalKey="";
+        private string frameKey="",filterKey="",listKey="",draft="",originalKey="",editorError="";
         private Minimap.PinData target;
         private Minimap.PinType type;
         private Vector3 position;
@@ -238,6 +238,7 @@ namespace ValheimNavigation
         private void Border()=>U.Frame(canvas.Root,"Map frame",area);
         private void BuildFrame()
         {
+            CaptureEditorName();
             Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();farmSectorView.ForgetView();farmSectorStatus=null;layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=null;layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
@@ -869,6 +870,7 @@ namespace ValheimNavigation
         {
             if(editing||toolMode!=0||LayerCardOpen)return;
             StopMeasure();CancelGoalPick();target=pin;newPin=pin==null;editing=true;position=point;
+            editorEditable=newPin||MapBridge.OwnEditable(pin)&&MapBridge.CanEdit;editorError="";nameInput=null;
             type=pin==null?(initialType??MapBridge.SelectedType):pin.m_type;
             draft=pin?.m_name??initialName??"";originalKey=pin==null?"":GamePins.Key(pin);
             tracked=pin!=null&&store.Contains(originalKey);done=pin!=null&&pin.m_checked;
@@ -877,7 +879,7 @@ namespace ValheimNavigation
         }
         private void CloseEditor()
         {
-            editing=false;nameInput=null;target=null;Remove(ref editor);Remove(ref scrim);dirty=true;
+            editing=false;nameInput=null;target=null;editorEditable=false;editorError="";Remove(ref editor);Remove(ref scrim);dirty=true;searchDirty=true;
             bool resume=resumeSearchAfterEdit;resumeSearchAfterEdit=false;
             if(resume&&Active){toolMode=1;BuildTool();}
         }
@@ -913,20 +915,32 @@ namespace ValheimNavigation
                 }
             }
         }
+        // Snapshot the actual input before any UI rebuild (color/type switches,
+        // resolution/theme changes). Ignore events from a destroyed field.
+        private void CaptureEditorName()
+        {
+            if(editing&&nameInput!=null)draft=PinEditName.Latest(draft,nameInput.text);
+            nameInput=null;
+        }
         private void BuildEditor()
         {
+            CaptureEditorName();
             Remove(ref editor);Remove(ref scrim);
             scrim=Ui.Node(canvas.Root,"Editor input blocker");Ui.Stretch(scrim);
             var overlay=scrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
-            bool editable=newPin||MapBridge.OwnEditable(target)&&MapBridge.CanEdit;
+            bool editable=editorEditable;
             float w=Mathf.Min(380,area.width-24),h=editable?UiLayout.StackHeight(new float[]{28,24,36,42,20,24,30,30,30,30}):2*PanelPad+28+24+28+30+30+4*PanelGap;
+            if(!string.IsNullOrEmpty(editorError))h+=28+PanelGap;
             editor=Panel("Pin editor",area.center.x-w/2,area.center.y-h/2,w,h);
             editor.SetAsLastSibling();
             Text(editor,newPin?L("New pin","Новая метка","Neue Markierung"):editable?L("Edit pin","Редактирование метки","Markierung bearbeiten"):L("Pin information","Информация о метке","Markierungsinfo"),TextRole.Title,Tone.Accent,28);
             Text(editor,Pair(position),TextRole.Data,Tone.Muted,24);
             if(editable)
             {
-                nameInput=U.TextInput(editor,draft,v=>draft=v,L("Enter pin name…","Введите название метки…","Markierungsname eingeben…"));
+                TMP_InputField field=null;
+                field=U.TextInput(editor,draft,v=>{if(editing&&nameInput==field)draft=v;},
+                    L("Enter pin name…","Введите название метки…","Markierungsname eingeben…"));
+                nameInput=field;
                 var icons=U.Row(editor,"Standard types",4);Ui.Size(icons,h:42,flexH:0);
                 foreach(var cat in MapBridge.Standard)
                     TypeButton(icons,cat,type==cat,()=>{type=cat;BuildEditor();},42,28);
@@ -936,9 +950,16 @@ namespace ValheimNavigation
             }
             else Text(editor,GamePins.Name(target),TextRole.Body,Tone.Ink,28);
             var track=Button(editor,(tracked?"✓ ":"○ ")+L("Show on compass","Показывать на компасе","Auf Kompass anzeigen"),()=>{tracked=!tracked;BuildEditor();},tracked);track.interactable=store.Ready;
+            if(!string.IsNullOrEmpty(editorError))Text(editor,editorError,TextRole.Caption,Tone.Accent,28);
             var row=U.Row(editor,"Actions",5);Ui.Size(row,h:30,flexH:0);
             Button(row,L("Save","Сохранить","Speichern"),SaveEditor);
             Button(row,L("Cancel","Отмена","Abbrechen"),CloseEditor);
+        }
+        private void EditorFailed(string reason)
+        {
+            warn("Pin editor: "+reason);
+            editorError=L("Pin could not be saved","Не удалось сохранить метку","Markierung konnte nicht gespeichert werden");
+            BuildEditor();
         }
         private void SaveEditor()
         {
@@ -946,7 +967,8 @@ namespace ValheimNavigation
             try
             {
                 Minimap.PinData pin=target;
-                string name=(draft??"").Replace("<","").Replace(">","").Trim();
+                draft=PinEditName.Latest(draft,nameInput!=null?nameInput.text:null);
+                string name=PinEditName.Clean(draft);
                 if(newPin)
                 {
                     pin=MapBridge.Create(position,type,name,done);
@@ -959,15 +981,16 @@ namespace ValheimNavigation
                         filterKey="";dirty=true;
                     }
                 }
-                else if(MapBridge.OwnEditable(pin)&&MapBridge.CanEdit&&!MapBridge.Edit(pin,type,name,done))return;
-                if(pin==null)return;
+                else if(editorEditable&&!MapBridge.Edit(pin,type,name,done,warn))
+                {EditorFailed("The saved native pin is no longer editable or the requested icon is unavailable.");return;}
+                if(pin==null){EditorFailed("Native pin unavailable.");return;}
                 string key=GamePins.Key(pin);
                 if(newPin)store.Set(key,tracked);else store.Replace(originalKey,key,tracked);
                 if(MapBridge.OwnEditable(pin))
                     config.Colors.Commit(newPin?null:originalKey,key,draftColor);
                 CloseEditor();
             }
-            catch(Exception e){warn("Pin editor: "+e.Message);CloseEditor();}
+            catch(Exception e){EditorFailed(e.Message);}
         }
         internal bool Render(List<Minimap.PinData> pins,Vector3 player)
         {

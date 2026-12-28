@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5 — experimental
+
+- Save the live pin-name input, including a deliberately empty name; preserve the draft when the editor or map UI is rebuilt.
+- Rename the original saved local native pin in place, refresh/recreate its native name presentation cache, and preserve its position, author, owner, icon (if unchanged), local tracking and selected color.
+- Keep shared and automatic pins read-only; show an error instead of silently closing an unsuccessful edit. Refresh search/list after editing.
+- Add input and empty-name regression tests. In-game verification is required for native label creation and persistence.
+
 ## 1.1.4 — public update
 
 Includes the author-tested 1.1.0–1.1.4 development series.
