@@ -113,10 +113,3 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 [Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.5/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
-
-## Русский
-
-ValheimNavigation — клиентский мод для навигации: компас, улучшенная карта, координаты, поиск и редактор меток, линейка, временные цели и дополнительные слои ресурсов на большой карте и миникарте. Установка на сервер не требуется. Необходим ValheimModCore 0.2.1.
-
-Настройки: Esc → Настройки модов → ValheimNavigation. Слои выключены по умолчанию. Включай нужные ресурсы в панели карты: доступны группы по биомам или типам. Shift+ЛКМ открывает редактор обычной метки или карточку ресурса; Alt+ЛКМ выбирает ресурс даже при пересечении с обычной меткой. В разделе «Слои карты» можно отдельно включить маркеры на миникарте и скрыть легенду цветов. Состояние ресурса отражает последнюю проверку, а не гарантированное наличие. FarmChunkClient поддерживается опционально. Генерации по сиду нет.
-
