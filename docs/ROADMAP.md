@@ -51,3 +51,18 @@ SeneaL UI is UX inspiration only; no copying its assets or code. NavCompass and 
 1.1.4 incorporates the author-tested 1.1 development series: 61 active observed types, biome/type filters and shared storage, optional minimap clusters and color legend, and direct edit/track actions for saved pins and search results. The release package retains client-only behavior, existing dependency versions, local persistence and default opt-in collection. Thunderstore upload remains a separate manual step; previously deferred ideas remain deferred.
 
 1.1.5 fixes saving edited names of existing owned native pins and refreshing their map labels. The author confirmed the fix in-game. No new features, dependencies, storage migrations or deferred roadmap changes. Thunderstore upload remains a separate manual step.
+
+## 1.2.5 — current status
+
+Live fish and marine monster layers use the same fixed 200 m range. Fishing-zone surveys and overlays have been removed. No earlier deferred ideas have been implemented.
+
+## Additional deferred ideas
+
+Recorded at the author's request for later discussion. These are candidates, not an approved implementation plan; no version or deadline is assigned.
+
+- **Marine monster detection notifications:** optional notification on first detection of a live Serpent or Bonemaw within the existing live-layer range, without extending simulation or spawn visibility. Avoid repeated notifications for the same creature.
+- **Nearest-resource navigation:** find the nearest available observed resource of a chosen type and optionally set it as a temporary destination. Respect existing resource visibility and availability rules.
+- **Map-layer presets:** save and switch named combinations of existing layer filters for activities such as fishing, mining, gathering and exploration.
+- **Travel history:** optionally record a bounded local trail of the player's own travel, useful for sea voyages and exploration.
+- **Multi-waypoint routes:** create an ordered list of waypoints to visit, with progress and next-destination navigation.
+- **Independent layer-marker scales:** allow separate sizing of observed-layer markers on the world map and minimap.
