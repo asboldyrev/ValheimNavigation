@@ -17,6 +17,8 @@ namespace ValheimNavigation
         private string revision;
         private float width;
         private int columns;
+        private string currentFish;
+        private bool currentResources;
         private bool warned;
         private readonly Action<string> warn;
         internal MiniMapLegendView(Action<string> warn){this.warn=warn;}
@@ -33,13 +35,13 @@ namespace ValheimNavigation
             }
         }
         internal void Hide()=>canvas?.Visible(false);
-        private void Build(float w,int cols)
+        private void Build(float w,int cols,bool resources,string fish)
         {
             Ui.Clear(canvas.Root);
             var u=ModCore.UI;
             panel=u.Panel(canvas.Root,"Minimap resource legend",Surface.Window,ModCore.PanelAlpha,false);
             const float pad=5, row=19;
-            var kinds=(MiniMapKind[])Enum.GetValues(typeof(MiniMapKind));
+            var kinds=resources?(MiniMapKind[])Enum.GetValues(typeof(MiniMapKind)):Array.Empty<MiniMapKind>();
             float cell=(w-2*pad)/cols;
             for(int i=0;i<kinds.Length;i++)
             {
@@ -54,11 +56,23 @@ namespace ValheimNavigation
                 text.fontSize=13;text.enableAutoSizing=true;text.fontSizeMin=10;text.fontSizeMax=13;
                 text.margin=Vector4.zero;text.overflowMode=TextOverflowModes.Ellipsis;
             }
-            width=w;columns=cols;revision=ModCore.Revision.ToString();
+            if(!string.IsNullOrEmpty(fish))
+            {
+                int i=kinds.Length;
+                var item=Ui.Node(panel,"Legend fishing zones");
+                Ui.Place(item,new Vector2(0,1),new Vector2(0,1),pad+i%cols*cell,-pad-i/cols*row,cell,row);
+                var swatch=Ui.Node(item,"Zone swatch");
+                Ui.Place(swatch,new Vector2(0,.5f),new Vector2(0,.5f),2,0,11,11);
+                var icon=swatch.gameObject.AddComponent<Image>();icon.color=FishZoneGraphic.Tint;icon.raycastTarget=false;
+                var text=u.Text(item,fish,TextRole.Caption,Tone.Ink,TextAlignmentOptions.MidlineLeft,false);
+                Ui.Stretch(text.rectTransform,17,0,1,0);text.fontSize=13;text.enableAutoSizing=true;text.fontSizeMin=10;text.fontSizeMax=13;
+                text.margin=Vector4.zero;text.overflowMode=TextOverflowModes.Ellipsis;
+            }
+            width=w;columns=cols;revision=ModCore.Revision.ToString();currentFish=fish;currentResources=resources;
         }
-        internal void Render(RawImage image,bool enabled)
+        internal void Render(RawImage image,bool enabled,bool resources=true,string fish=null)
         {
-            if(!enabled){Hide();return;}
+            if(!enabled||!resources&&string.IsNullOrEmpty(fish)){Hide();return;}
             try
             {
                 if(image==null||!image.isActiveAndEnabled||image.canvasRenderer.cull||
@@ -68,10 +82,10 @@ namespace ValheimNavigation
                 float desired=Mathf.Clamp(bounds.width/240f,.75f,2.5f)*1080f/Mathf.Max(1,Screen.height);
                 float factor=canvas.Scale(desired),w=bounds.width/factor;
                 int cols=w>=155?2:1;
-                float h=10+Mathf.CeilToInt(6f/cols)*19;
+                float h=10+Mathf.CeilToInt(((resources?6f:0f)+(string.IsNullOrEmpty(fish)?0:1))/cols)*19;
                 float top=bottom/factor-4;
                 if(w<80||top-h<0){Hide();return;}
-                if(panel==null||Mathf.Abs(width-w)>.5f||cols!=columns||revision!=ModCore.Revision.ToString())Build(w,cols);
+                if(panel==null||Mathf.Abs(width-w)>.5f||cols!=columns||revision!=ModCore.Revision.ToString()||fish!=currentFish||resources!=currentResources)Build(w,cols,resources,fish);
                 Ui.Place(panel,Vector2.zero,new Vector2(.5f,1),bounds.center.x/factor,top,w,h);
                 canvas.Visible(true);
             }
@@ -96,3 +110,4 @@ namespace ValheimNavigation
         }
     }
 }
+

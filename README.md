@@ -48,6 +48,10 @@ The optional minimap overlay (Settings → Observed map layers → Show selected
 
 ![Minimap with resource markers and six-color legend](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/15-minimap-resource-markers.webp)
 
+### Fishing zones (experimental)
+
+Enable Map layers, then **Fishing zones**; select all fish or cycle through the surface species with the arrows. Translucent teal areas show surveyed locations with suitable biome and depth. The layer follows the existing minimap switch and legend. Only explored, loaded terrain within 100 m of the player is surveyed, in 4 m cells; revisit water to discover or refresh its zones. The cache is local to the world and character. These are potential habitats, not actual fish, fixed spawners or guaranteed catches; temporary spawn blockers and cave ponds are not modeled.
+
 ### Object details and availability
 
 Inspect individual members of a resource group, copy coordinates, center the map, set a temporary goal or create a standard pin. Supported resources show last-known availability and check time. Mark depleted objects manually or restore them; exhausted objects can be hidden or shown.
@@ -102,7 +106,7 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.1.5/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.0/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 
@@ -111,3 +115,4 @@ MIT license. Original implementation; game sprites are referenced at runtime. En
 ValheimNavigation — клиентский мод для навигации: компас, улучшенная карта, координаты, поиск и редактор меток, линейка, временные цели и дополнительные слои ресурсов на большой карте и миникарте. Установка на сервер не требуется. Необходим ValheimModCore 0.2.1.
 
 Настройки: Esc → Настройки модов → ValheimNavigation. Слои выключены по умолчанию. Включай нужные ресурсы в панели карты: доступны группы по биомам или типам. Shift+ЛКМ открывает редактор обычной метки или карточку ресурса; Alt+ЛКМ выбирает ресурс даже при пересечении с обычной меткой. В разделе «Слои карты» можно отдельно включить маркеры на миникарте и скрыть легенду цветов. Состояние ресурса отражает последнюю проверку, а не гарантированное наличие. FarmChunkClient поддерживается опционально. Генерации по сиду нет.
+

@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","1.1.5")]
+    [BepInPlugin(Guid,"ValheimNavigation","1.2.0")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -18,7 +18,10 @@ namespace ValheimNavigation
         internal ConfigEntry<bool> FarmPins;
         private FarmPinSource farmSource;
         internal FarmSectorSource FarmSectors { get; private set; }
-        internal ConfigEntry<bool> LayerFarmSectors;
+        internal ConfigEntry<bool> LayerFarmSectors,LayerFishZones;
+        internal ConfigEntry<int> LayerFishSpecies;
+        internal FishZoneSource FishZones { get; private set; }
+        private FishZoneView fishZoneView;
         internal ConfigEntry<PinMode> Mode;
         private ModRegistration registration;
         private TrackingStore store;
@@ -64,6 +67,10 @@ namespace ValheimNavigation
             farmSource=new FarmPinSource(m=>Logger.LogWarning(m));
             FarmSectors=new FarmSectorSource(m=>Logger.LogWarning(m));
             LayerFarmSectors=Config.Bind("Layers","FarmChunk sectors",false,"Show server-reported FarmChunk sector outlines when fresh statistics are available.");
+            LayerFishZones=Config.Bind("Layers","Fishing zones",false,"Show potential fish habitats on surveyed, explored water; no live fish tracking.");
+            LayerFishSpecies=Config.Bind("Layers","Fishing species",0,new ConfigDescription("0: all surface fish; otherwise the native Fish prefab number.",new AcceptableValueRange<int>(0,64)));
+            FishZones=new FishZoneSource(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","fishzones"),m=>Logger.LogWarning(m));
+            fishZoneView=new FishZoneView(m=>Logger.LogWarning(m));
             Scale=Int("Relative scale",100,60,150);Width=Int("Width",620,360,900);
             Offset=Int("Top offset",16,0,350);Fov=Int("Angular span",120,60,180);Range=Int("Range metres",2000,100,10000);
             Mode=Config.Bind("Compass","Pin mode",PinMode.Selected);
@@ -112,6 +119,7 @@ namespace ValheimNavigation
             s.AddToggle(FarmPins,()=>L("Include farm pins in list and compass","Метки ферм в списке и компасе","Farmmarkierungen in Liste und Kompass"));
             s=registration.AddSection(()=>L("Observed map layers","Слои карты","Beobachtete Kartenebenen"));
             s.AddToggle(LayersEnabled,()=>L("Collect and show resources","Собирать и показывать ресурсы","Ressourcen erfassen und anzeigen"));
+            s.AddToggle(LayerFishZones,()=>L("Fishing zones","Зоны рыбалки","Angelgebiete"));
             s.AddToggle(LayerShowOnMiniMap,()=>L("Show selected resources on minimap","Показывать ресурсы на миникарте","Ausgewählte Ressourcen auf Minikarte anzeigen"));
             s.AddToggle(LayerShowMiniMapLegend,()=>L("Show minimap marker legend","Показывать легенду миникарты","Legende der Minikarte anzeigen"));
             s.AddToggle(LayerAllObserved,()=>L("Include loaded objects behind fog","Объекты за туманом войны","Geladene Objekte hinter Nebel"));
@@ -121,7 +129,7 @@ namespace ValheimNavigation
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 1.1.5 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 1.2.0 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -148,32 +156,39 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();miniMapLayers.Reset();worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();miniMapLayers.Reset();fishZoneView.Reset();FishZones.Switch(null);worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){miniMapLayers.Reset();layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){miniMapLayers.Reset();fishZoneView.Reset();FishZones.Switch(scope);layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
                     FarmSectors.Refresh(LayersEnabled.Value&&LayerFarmSectors.Value&&EnhancedMap.Value&&GamePins.Large);
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
                 layerObserver.Tick(Layers,player.transform.position,LayersEnabled.Value,LayerAllObserved.Value);
+                bool fishEnabled=LayersEnabled.Value&&LayerFishZones.Value&&LayerScopeCurrent;
+                FishZones.Tick(player.transform.position,fishEnabled);
+                if(fishEnabled&&FishZones.Ready&&FishZones.Selection(LayerFishSpecies.Value)==0)LayerFishSpecies.Value=0;
+                string fishLegend=fishEnabled&&FishZones.Ready?L("Fishing zones","Зоны рыбалки","Angelgebiete"):null;
                 // The small map uses exactly the large-map resource filter mask,
                 // fog and depleted rules. The compass and native pins are independent.
                 if(LayerShowOnMiniMap.Value&&LayersEnabled.Value&&Minimap.instance.m_mode==Minimap.MapMode.Small&&LayerScopeCurrent)
-                    miniMapLayers.Render(Layers,true,LayerMask,LayerAllObserved.Value,LayerShowDepleted.Value,LayerShowMiniMapLegend.Value);
+                    miniMapLayers.Render(Layers,true,LayerMask,LayerAllObserved.Value,LayerShowDepleted.Value,LayerShowMiniMapLegend.Value,fishLegend);
                 else miniMapLayers.Hide();
                 bool map=GamePins.Large;
+                bool largeRendered=false;
                 if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)
                 {
                     picker.Hide();
-                    worldMap.Render(pins,player.transform.position);
+                    largeRendered=worldMap.Render(pins,player.transform.position);
                 }
                 else
                 {
                     worldMap.Hide();
                     picker.Hide();
                 }
+                fishZoneView.Render(FishZones,LayerFishSpecies.Value,fishEnabled&&
+                    (map?largeRendered:LayerShowOnMiniMap.Value&&Minimap.instance.m_mode==Minimap.MapMode.Small));
                 if(!Show.Value||map){compass.Hide();return;}
                 var forward=player.transform.forward;
                 if(CameraHeading.Value&&GameCamera.instance!=null)forward=GameCamera.instance.transform.forward;
@@ -183,10 +198,11 @@ namespace ValheimNavigation
             }
             catch(Exception e)
             {
-                compass.Hide();picker.Hide();worldMap?.Hide();miniMapLayers?.Hide();
+                compass.Hide();picker.Hide();worldMap?.Hide();miniMapLayers?.Hide();fishZoneView?.Hide();
                 if(!warned){warned=true;Logger.LogWarning("Navigation UI suspended for this frame: "+e);}
             }
         }
-        private void OnDestroy(){store?.Flush();Colors?.Flush();layerObserver?.Dispose();miniMapLayers?.Dispose();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
+        private void OnDestroy(){store?.Flush();Colors?.Flush();layerObserver?.Dispose();miniMapLayers?.Dispose();fishZoneView?.Dispose();FishZones?.Dispose();Layers?.Flush();worldMap?.Dispose();picker?.Dispose();compass?.Dispose();registration?.Dispose();}
     }
 }
+

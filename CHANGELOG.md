@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 — experimental
+
+- Add opt-in potential fishing habitats on the large map and minimap. Choose all surface fish or a specific species from the layer browser.
+- Read enabled native fish spawn biome/altitude rules. Survey nearby explored, loaded terrain in 4 m cells; preserve positive observations per world/character and resample when returning.
+- Draw passive teal areas and a minimap legend entry. No live fish radar, spawn changes, native pins or server dependency.
+- The first version does not predict actual spawn events, check temporary spawn blockers or survey cave ponds. Previously explored water needs to be visited after enabling the survey. Runtime verification required.
+
 ## 1.1.5 — public bugfix
 
 - Save the live pin-name input, including a deliberately empty name; preserve the draft when the editor or map UI is rebuilt.
@@ -158,3 +165,4 @@ First enhanced large map pass: coordinates inside the map, copy, native type fil
 - Optional FarmChunkClient 0.7.4 sector layer, passive green loaded / amber pending boundaries and fill; no extra map pins or RPCs.
 - Freshness, connection and exploration checks; missing/disabled/stale provider data hides the overlay.
 - Independent persistent toggle in layer browser; preserve existing FarmChunk pins and compass tracking.
+

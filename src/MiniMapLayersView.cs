@@ -90,9 +90,15 @@ namespace ValheimNavigation
             groupFrame=frame;revision=store.Revision;previousMask=mask;previousAll=allObserved;previousDepleted=showDepleted;
             refreshAt=Time.unscaledTime+.25f;
         }
-        internal void Render(ObservedLayers store,bool enabled,ulong mask,bool allObserved,bool showDepleted,bool showLegend)
+        internal void Render(ObservedLayers store,bool enabled,ulong mask,bool allObserved,bool showDepleted,bool showLegend,string fishLegend=null)
         {
-            if(!enabled||mask==0||!store.Ready||(!allObserved&&!Exploration.Available)){Hide();return;}
+            if(!enabled||mask==0||!store.Ready||(!allObserved&&!Exploration.Available))
+            {
+                Hide();
+                if(enabled&&showLegend&&!string.IsNullOrEmpty(fishLegend)&&MapBridge.TrySmallMapImage(out var target))
+                    legend.Render(target,true,false,fishLegend);
+                return;
+            }
             try
             {
                 if(!MapBridge.SmallMapAvailable)
@@ -116,7 +122,7 @@ namespace ValheimNavigation
                 if(rebuild||!hasFrame||frame.PanSquared(previousFrame)>0)
                     dots.SetPoints(groups,frame,rect,scale);
                 previousFrame=frame;previousRect=rect;hasFrame=true;
-                legend.Render(image,showLegend);
+                legend.Render(image,showLegend,true,fishLegend);
             }
             catch(Exception e)
             {
@@ -189,3 +195,4 @@ namespace ValheimNavigation
         }
     }
 }
+

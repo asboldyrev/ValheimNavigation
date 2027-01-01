@@ -13,6 +13,29 @@ static class Program
         Check(PinEditName.Latest(null,null)=="","missing names normalize to empty");
         Check(PinEditName.Clean(PinEditName.Latest("Old","  Новый <дом>  "))=="Новый дом","rename sanitizes current input");
         Check(PinEditName.Clean(PinEditName.Latest("Old",""))=="","clear a previously named pin");
+        Check(FishZoneMath.Species("Fish12")==12&&FishZoneMath.Species("Fish12(Clone)")==0&&FishZoneMath.Species("Fish01")==0,"exact fish prefab ids");
+        Check(FishZoneMath.Cell(-.1f)==-1&&FishZoneMath.Center(-1)==-2&&FishZoneMath.Center(0)==2,"negative grid coordinates");
+        var fishRules=new[]{new FishZoneRule(1,3,-3,-1.5f),new FishZoneRule(2,1,-5,-2)};
+        ulong fish1=FishZoneMath.Bit(1),fish2=FishZoneMath.Bit(2);
+        Check(FishZoneMath.Match(fishRules,1,-2)==(fish1|fish2),"overlapping fish habitats");
+        Check(FishZoneMath.Match(fishRules,2,-2)==fish1&&FishZoneMath.Match(fishRules,4,-2)==0,"biome filter");
+        Check(FishZoneMath.Match(fishRules,1,0)==0&&FishZoneMath.Match(fishRules,1,-6)==0,"land and depth rejected");
+        var fishSpans=FishZoneSpan.Merge(new[]{new FishZoneCell(2,1,fish1),new FishZoneCell(0,1,fish1),new FishZoneCell(1,1,fish2),new FishZoneCell(4,1,fish1),new FishZoneCell(1,2,fish1)});
+        Check(fishSpans.Count==3&&fishSpans[0].Start==0&&fishSpans[0].End==2&&fishSpans[1].Start==4,"runs preserve water gaps");
+        string fishDir=Path.Combine(Path.GetTempPath(),"nav-fish-tests-"+Guid.NewGuid());
+        try
+        {
+            var zones=new FishZoneStore(fishDir,m=>throw new Exception(m));
+            zones.Switch("world-a/player-a");Check(zones.Set(-1,0,fish1)&&!zones.Set(-1,0,fish1),"deduplicate grid cell");
+            Check(zones.Set(16,0,fish2)&&zones.Query(-2,-1,0,1).Single().Mask==fish1,"indexed region query");
+            Check(zones.Set(-1,0,fish1|fish2)&&zones.Count==2,"replace overlapping mask");
+            zones.Flush();zones.Switch("world-b/player-a");Check(zones.Count==0,"world isolation");
+            zones.Switch("world-a/player-b");Check(zones.Count==0,"character isolation");
+            zones.Switch("world-a/player-a");Check(zones.Query(-1,0,-1,0).Single().Mask==(fish1|fish2),"persist and reload");
+            Check(zones.Set(-1,0,0)&&zones.Count==1&&!zones.Query(-1,0,-1,0).Any(),"resurvey removes unsuitable cell");
+            zones.Switch(null);Check(!zones.Ready&&zones.Count==0,"disconnect releases cache");
+        }
+        finally{if(Directory.Exists(fishDir))Directory.Delete(fishDir,true);}
         var press=new MapSelectionPress();
         Check(!press.Blocks(0)&&!press.Captured,"ordinary clicks not consumed");
         press.Begin(10,20,"world-a");press.Update(14,22,"world-a",true);
@@ -360,3 +383,4 @@ static class Program
         Console.WriteLine("Navigation tests passed.");
     }
 }
+

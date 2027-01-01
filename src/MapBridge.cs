@@ -55,6 +55,13 @@ namespace ValheimNavigation
             image=SmallMapImage.GetValue(map) as RawImage;
             return image!=null&&image.isActiveAndEnabled&&image.rectTransform.rect.width>2&&image.rectTransform.rect.height>2;
         }
+        internal static bool TryLargeMapImage(out RawImage image)
+        {
+            image=null;
+            if(!GamePins.Large||MapImage==null)return false;
+            image=MapImage.GetValue(Minimap.instance) as RawImage;
+            return image!=null&&image.isActiveAndEnabled&&image.rectTransform.rect.width>2&&image.rectTransform.rect.height>2;
+        }
         private static bool ScreenBounds(Graphic graphic,out Rect rect)
         {
             rect=default;
@@ -291,3 +298,4 @@ namespace ValheimNavigation
         }
     }
 }
+
