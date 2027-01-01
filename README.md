@@ -110,7 +110,7 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.1/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.2/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 

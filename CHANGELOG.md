@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 — experimental
+
+- Size large-map cluster frames to the complete count using TextMeshPro text metrics, with independent padded icon and number regions. Keep singleton markers and marker height unchanged. Cache measurement by count and marker scale; keep the full frame inside the map. Applies to resources and live fish.
+
 ## 1.2.1 — experimental
 
 - Add 12 opt-in live fish layers, with individual species switches under Fish or their natural biome; species from multiple biomes appear once in the shared group. Add an Ocean group.

@@ -12,7 +12,7 @@ namespace ValheimNavigation
     {
         private const int MaxMarkers=400;
         private const float Margin=144;
-        private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;internal Image Icon;internal LayerGroup Group;}
+        private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;internal Image Icon;internal LayerGroup Group;internal int LayoutCount=-1,LayoutPercent=-1;internal LayerMarkerLayout Layout;}
         private readonly List<Marker> pool=new List<Marker>();
         private List<LayerGroup> groups=new List<LayerGroup>(),fishGroups=new List<LayerGroup>();
         private RectTransform root;
@@ -113,7 +113,8 @@ namespace ValheimNavigation
             if(i<pool.Count)return pool[i];
             var r=u.Panel(root,"Observed resource",Surface.Window,1,false);
             var text=u.Text(r,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,false,true);
-            Ui.Stretch(text.rectTransform,1,0,1,0);text.raycastTarget=false;text.enableAutoSizing=true;text.fontSizeMin=9;text.fontSizeMax=15;
+            Ui.Stretch(text.rectTransform,1,0,1,0);text.raycastTarget=false;text.enableAutoSizing=false;
+            text.enableWordWrapping=false;text.margin=Vector4.zero;text.overflowMode=TextOverflowModes.Overflow;
             var icon=Ui.Node(r,"Resource icon");var image=icon.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
             var marker=new Marker{Root=r,Label=text,Icon=image};pool.Add(marker);return marker;
         }
@@ -192,13 +193,24 @@ namespace ValheimNavigation
                 if(!bounds.Contains(pos))continue;
                 TotalGroups++;VisibleObjects+=g.Count;
                 if(used>=MaxMarkers)continue;
-                var marker=Get(u,used++);
-                if(!marker.Root.gameObject.activeSelf)marker.Root.gameObject.SetActive(true);
+                var marker=Get(u,used);
                 bool multiple=g.Count>1;
-                Ui.Place(marker.Root,Vector2.zero,new Vector2(.5f,.5f),pos.x,pos.y,(multiple?38:24)*size,24*size);
-                Ui.Place((RectTransform)marker.Icon.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),(multiple?-9:0)*size,0,20*size,20*size);
-                Ui.Place(marker.Label.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),multiple?9*size:0,0,(multiple?20:22)*size,22*size);
-                marker.Label.fontSizeMin=8*size;marker.Label.fontSizeMax=15*size;
+                if(marker.LayoutCount!=g.Count||marker.LayoutPercent!=markerPercent)
+                {
+                    marker.Label.fontSize=15*size;
+                    string number=g.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    // Measure only when the count or scale changes, never during ordinary pan.
+                    float measured=multiple?marker.Label.GetPreferredValues(number,100000,100000).x:0;
+                    marker.Layout=LayerMarkerLayout.Create(g.Count,size,measured);
+                    marker.LayoutCount=g.Count;marker.LayoutPercent=markerPercent;
+                }
+                var layout=marker.Layout;
+                if(!layout.FitsHorizontally(pos.x,area.xMin,area.xMax)){TotalGroups--;VisibleObjects-=g.Count;continue;}
+                used++;
+                if(!marker.Root.gameObject.activeSelf)marker.Root.gameObject.SetActive(true);
+                Ui.Place(marker.Root,Vector2.zero,new Vector2(.5f,.5f),pos.x,pos.y,layout.Width,layout.Height);
+                Ui.Place((RectTransform)marker.Icon.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),layout.IconX,0,layout.IconWidth,layout.IconWidth);
+                Ui.Place(marker.Label.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),layout.LabelX,0,layout.LabelWidth,layout.LabelHeight);
                 if(marker.Group!=g)
                 {
                     marker.Group=g;var sprite=Icon(p.Kind,out bool item);
@@ -206,7 +218,7 @@ namespace ValheimNavigation
                     bool inactive=g.Members.All(ResourceAvailability.Inactive);
                     var iconColor=item?Color.white:Tint(p.Kind);iconColor.a=inactive ? .42f : 1;marker.Icon.color=iconColor;
                     var labelColor=Tint(p.Kind);labelColor.a=inactive ? .55f : 1;marker.Label.color=labelColor;
-                    Ui.Set(marker.Label,multiple?g.Count.ToString():sprite==null?"•":"");
+                    Ui.Set(marker.Label,multiple?g.Count.ToString(System.Globalization.CultureInfo.InvariantCulture):sprite==null?"•":"");
                 }
             }
             for(int i=used;i<pool.Count;i++)if(pool[i].Root.gameObject.activeSelf)pool[i].Root.gameObject.SetActive(false);

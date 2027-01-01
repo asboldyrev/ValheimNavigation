@@ -25,6 +25,26 @@ namespace ValheimNavigation
         private static double DistanceSquared(ObservedPoint p,float x,float z)
         {double dx=(double)p.X-x,dz=(double)p.Z-z;return dx*dx+dz*dz;}
     }
+    // Geometry is based on the real preferred text width in scaled UI units.
+    // The icon and label have distinct, padded regions; the anchor stays centered.
+    internal readonly struct LayerMarkerLayout
+    {
+        internal readonly float Width,Height,IconWidth,IconX,LabelWidth,LabelX,LabelHeight;
+        private LayerMarkerLayout(float width,float height,float iconWidth,float iconX,float labelWidth,float labelX,float labelHeight)
+        {Width=width;Height=height;IconWidth=iconWidth;IconX=iconX;LabelWidth=labelWidth;LabelX=labelX;LabelHeight=labelHeight;}
+        internal static LayerMarkerLayout Create(int count,float scale,float preferredTextWidth)
+        {
+            float icon=20*scale,height=24*scale,labelHeight=22*scale;
+            if(count<=1)return new LayerMarkerLayout(height,height,icon,0,labelHeight,0,labelHeight);
+            // A conservative minimum for missing/uninitialized font metrics.
+            float minimum=count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length*9*scale;
+            if(float.IsNaN(preferredTextWidth)||float.IsInfinity(preferredTextWidth))preferredTextWidth=0;
+            float label=(float)Math.Ceiling(Math.Max(minimum,preferredTextWidth)+4*scale);
+            float pad=2*scale,gap=2*scale,width=pad+icon+gap+label+pad;
+            return new LayerMarkerLayout(width,height,icon,-width/2+pad+icon/2,label,width/2-pad-label/2,labelHeight);
+        }
+        internal bool FitsHorizontally(float x,float min,float max)=>x-Width/2>=min&&x+Width/2<=max;
+    }
     internal static class LayerGrouping
     {
         internal const double Radius=48;
@@ -57,3 +77,4 @@ namespace ValheimNavigation
         }
     }
 }
+
