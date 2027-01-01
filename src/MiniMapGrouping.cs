@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ValheimNavigation
 {
-    internal enum MiniMapKind { Plants, Ore, Storage, Special, Locations, Spawners, Fish }
+    internal enum MiniMapKind { Plants, Ore, Storage, Special, Locations, Spawners, Fish, Monster }
 
     // Projection of the map's current UV rectangle into the image's local UI units.
     // The affine basis comes from the game, not a hard-coded world or texture size.
@@ -69,6 +69,7 @@ namespace ValheimNavigation
                 case LayerCategory.Special:return MiniMapKind.Special;
                 case LayerCategory.Spawner:return MiniMapKind.Spawners;
                 case LayerCategory.Fish:return MiniMapKind.Fish;
+                case LayerCategory.Monster:return MiniMapKind.Monster;
                 default:return MiniMapKind.Locations;
             }
         }

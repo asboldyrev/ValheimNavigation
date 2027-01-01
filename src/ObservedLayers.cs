@@ -9,9 +9,9 @@ using System.Text;
 namespace ValheimNavigation
 {
     // Append-only IDs: original stored IDs 0,1,2 stay intact.
-    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55, WildBeehive=56, MountainOnionChest=57, Poteitr=58, LootChest=59, LootBarrel=60, LootCrate=61, LootPot=62, FishPerch=63, FishPike=64, FishTuna=65, FishTetra=66, FishTroll=67, FishHerring=68, FishGrouper=69, FishCoralCod=70, FishAngler=71, FishSalmon=72, FishMagma=73, FishPuffer=74 }
+    internal enum LayerKind { Copper=0, Root=1, Skull=2, Tin=3, Silver=4, Obsidian=5, Raspberry=6, Blueberry=7, Cloudberry=8, Mushroom=9, YellowMushroom=10, BlueMushroom=11, JotunPuffs=12, Magecap=13, Thistle=14, Burial=15, SunkenCrypt=16, FrostCave=17, InfestedMine=18, GoblinVillage=19, Dvergr=20, GreydwarfNest=21, Surtling=22, BonePile=23, Trader=24, Boss=25, Fortress=26, Fiddlehead=27, SmokePuff=28, Vineberry=29, Sulfur=30, Flametal=31, Proustite=32, Grausten=33, VoltureEgg=34, CharredSkull=35, Lingonberry=36, KaleSeeds=37, OatSeeds=38, Kale=39, GoldOre=40, Ice=41, Snowball=42, Dandelion=43, CarrotSeeds=44, TurnipSeeds=45, Barley=46, Flax=47, BogIron=48, DragonEgg=49, AshRuins=50, MorgenHole=51, NorthVillage=52, OatGranary=53, Timberwood=54, Ashwood=55, WildBeehive=56, MountainOnionChest=57, Poteitr=58, LootChest=59, LootBarrel=60, LootCrate=61, LootPot=62, FishPerch=63, FishPike=64, FishTuna=65, FishTetra=66, FishTroll=67, FishHerring=68, FishGrouper=69, FishCoralCod=70, FishAngler=71, FishSalmon=72, FishMagma=73, FishPuffer=74, MonsterSerpent=75, MonsterBonemaw=76 }
     internal enum LayerBiome { Meadows, BlackForest, Swamp, Mountains, Plains, Mistlands, Ashlands, DeepNorth, Shared, Storage, Ocean }
-    internal enum LayerCategory { Ore, Special, Plants, Dungeon, Settlement, Spawner, Landmark, Storage, Fish }
+    internal enum LayerCategory { Ore, Special, Plants, Dungeon, Settlement, Spawner, Landmark, Storage, Fish, Monster }
     // Two independent words: the first new species straddles the original
     // 64-bit resource filter boundary. Never wrap high IDs onto old resources.
     internal readonly struct LayerFilterMask:IEquatable<LayerFilterMask>
@@ -121,13 +121,18 @@ namespace ValheimNavigation
             new LayerDefinition(LayerKind.FishAngler,LayerCategory.Fish,"Anglerfish","Удильщик","Anglerfisch","Fish9","79B5FF",false),
             new LayerDefinition(LayerKind.FishSalmon,LayerCategory.Fish,"Northern salmon","Северный лосось","Nordlachs","Fish10","79B5FF",false),
             new LayerDefinition(LayerKind.FishMagma,LayerCategory.Fish,"Magmafish","Магмовая рыба","Magmafisch","Fish11","79B5FF",false),
-            new LayerDefinition(LayerKind.FishPuffer,LayerCategory.Fish,"Pufferfish","Рыба-фугу","Kugelfisch","Fish12","79B5FF",false)
+            new LayerDefinition(LayerKind.FishPuffer,LayerCategory.Fish,"Pufferfish","Рыба-фугу","Kugelfisch","Fish12","79B5FF",false),
+            new LayerDefinition(LayerKind.MonsterSerpent,LayerCategory.Monster,"Serpent","Змей","Seeschlange","TrophySerpent","FF524A",false),
+            new LayerDefinition(LayerKind.MonsterBonemaw,LayerCategory.Monster,"Bonemaw","Костегрыз","Knochenmaul","TrophyBonemawSerpent","FF524A",false)
         };
         internal static readonly LayerKind[] Kinds=Definitions.Where(d=>!Retired(d.Kind)).Select(d=>d.Kind).ToArray();
         internal static readonly LayerBiome[] Biomes=((LayerBiome[])Enum.GetValues(typeof(LayerBiome))).OrderBy(b=>b==LayerBiome.Ocean?8:b==LayerBiome.Shared?9:b==LayerBiome.Storage?10:(int)b).ToArray();
         internal static readonly LayerCategory[] Categories=(LayerCategory[])Enum.GetValues(typeof(LayerCategory));
         internal static readonly LayerKind[] FishKinds=Kinds.Where(IsFish).ToArray();
         internal static readonly LayerFilterMask FishMask=FishKinds.Aggregate(default(LayerFilterMask),(m,k)=>m|Bit(k));
+        internal static readonly LayerKind[] MonsterKinds=Kinds.Where(IsMonster).ToArray();
+        internal static readonly LayerFilterMask MonsterMask=MonsterKinds.Aggregate(default(LayerFilterMask),(m,k)=>m|Bit(k));
+        internal static readonly LayerFilterMask LiveMask=FishMask|MonsterMask;
         internal static readonly LayerFilterMask StaticMask=Kinds.Where(Persisted).Aggregate(default(LayerFilterMask),(m,k)=>m|Bit(k));
         private static readonly Dictionary<string,LayerKind> FishPrefabs=Definitions.Where(d=>d.Category==LayerCategory.Fish).ToDictionary(d=>d.Item,d=>d.Kind,StringComparer.Ordinal);
         private static readonly Dictionary<string,LayerKind> PrefabKinds=Definitions.Where(d=>!Retired(d.Kind)).SelectMany(d=>d.Prefabs.Select(p=>new{Prefab=p,d.Kind})).ToDictionary(p=>p.Prefab,p=>p.Kind,StringComparer.Ordinal);
@@ -135,7 +140,21 @@ namespace ValheimNavigation
         internal static bool Valid(LayerKind k)=>(int)k>=0&&(int)k<Definitions.Length&&!Retired(k);
         internal static LayerDefinition Get(LayerKind k)=>Definitions[(int)k];
         internal static bool IsFish(LayerKind k)=>Valid(k)&&Get(k).Category==LayerCategory.Fish;
-        internal static bool Persisted(LayerKind k)=>Valid(k)&&!IsFish(k);
+        internal static bool IsMonster(LayerKind k)=>Valid(k)&&Get(k).Category==LayerCategory.Monster;
+        internal static bool IsLive(LayerKind k)=>IsFish(k)||IsMonster(k);
+        internal static bool Persisted(LayerKind k)=>Valid(k)&&!IsLive(k);
+        internal static bool TryMonsterKind(string name,out LayerKind kind)
+        {
+            kind=LayerKind.MonsterSerpent;
+            if(name==null)return false;
+            if(name.EndsWith("(Clone)",StringComparison.Ordinal))name=name.Substring(0,name.Length-7).TrimEnd();
+            switch(name)
+            {
+                case "Serpent":return true;
+                case "BonemawSerpent":kind=LayerKind.MonsterBonemaw;return true;
+                default:return false;
+            }
+        }
         internal static bool TryFishKind(string name,out LayerKind kind)
         {
             kind=LayerKind.FishPerch;
@@ -169,14 +188,14 @@ namespace ValheimNavigation
                 case LayerKind.Fortress:case LayerKind.AshRuins:case LayerKind.MorgenHole:return LayerBiome.Ashlands;
                 case LayerKind.Lingonberry:case LayerKind.KaleSeeds:case LayerKind.OatSeeds:case LayerKind.Kale:case LayerKind.GoldOre:
                 case LayerKind.Ice:case LayerKind.Snowball:case LayerKind.NorthVillage:case LayerKind.Poteitr:return LayerBiome.DeepNorth;
-                case LayerKind.FishTuna:case LayerKind.FishCoralCod:return LayerBiome.Ocean;
+                case LayerKind.FishTuna:case LayerKind.FishCoralCod:case LayerKind.MonsterSerpent:return LayerBiome.Ocean;
                 case LayerKind.FishTetra:return LayerBiome.Mountains;
                 case LayerKind.FishTroll:return LayerBiome.BlackForest;
                 case LayerKind.FishHerring:return LayerBiome.Swamp;
                 case LayerKind.FishGrouper:return LayerBiome.Plains;
                 case LayerKind.FishAngler:return LayerBiome.Mistlands;
                 case LayerKind.FishSalmon:return LayerBiome.DeepNorth;
-                case LayerKind.FishMagma:return LayerBiome.Ashlands;
+                case LayerKind.FishMagma:case LayerKind.MonsterBonemaw:return LayerBiome.Ashlands;
                 default:return LayerBiome.Shared;
             }
         }
@@ -220,11 +239,12 @@ namespace ValheimNavigation
         internal readonly LayerKind Kind;
         internal readonly float X,Z;
         internal readonly int LiveId; // Runtime-only native instance identity; zero for fixed resources.
+        internal readonly float Health,MaxHealth;
         internal ResourceState AutomaticState;
         internal bool ManualDepleted;
         internal long CheckedUtcTicks;
         internal ResourceState State=>ManualDepleted?ResourceState.Depleted:AutomaticState;
-        internal ObservedPoint(LayerKind kind,float x,float z,int liveId=0){Kind=kind;X=x;Z=z;LiveId=liveId;}
+        internal ObservedPoint(LayerKind kind,float x,float z,int liveId=0,float health=float.NaN,float maxHealth=float.NaN){Kind=kind;X=x;Z=z;LiveId=liveId;Health=health;MaxHealth=maxHealth;}
     }
     // Local spatial index; the 1m coordinate key also coalesces the intact
     // and fractured variants at the same position. No absence-based deletion.

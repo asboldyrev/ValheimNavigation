@@ -242,13 +242,32 @@ static class Program
         }
         finally{if(Directory.Exists(skullDir))Directory.Delete(skullDir,true);}
         Check((int)LayerKind.Copper==0&&(int)LayerKind.Root==1&&(int)LayerKind.Skull==2,"stable original layer IDs");
-        Check((int)LayerKind.Fortress==26&&(int)LayerKind.OatGranary==53&&(int)LayerKind.WildBeehive==56&&LayerCatalog.Kinds.Length==73&&LayerCatalog.Definitions.Length<=128,"append-only IDs and dual-word mask capacity");
+        Check((int)LayerKind.Fortress==26&&(int)LayerKind.OatGranary==53&&(int)LayerKind.WildBeehive==56&&LayerCatalog.Kinds.Length==75&&LayerCatalog.Definitions.Length<=128,"append-only IDs and dual-word mask capacity");
         Check(LayerCatalog.Definitions.Select(d=>(int)d.Kind).SequenceEqual(Enumerable.Range(0,LayerCatalog.Definitions.Length)),"catalog indices match persisted IDs");
         LayerFilterMask layerMask=LayerCatalog.Bit(LayerKind.Copper)|LayerCatalog.Bit(LayerKind.Flametal)|LayerCatalog.Bit(LayerKind.Lingonberry)|LayerCatalog.Bit(LayerKind.Poteitr);
         Check(LayerCatalog.Enabled(layerMask,LayerKind.Copper)&&LayerCatalog.Enabled(layerMask,LayerKind.Flametal)&&
             LayerCatalog.Enabled(layerMask,LayerKind.Lingonberry)&&LayerCatalog.Enabled(layerMask,LayerKind.Poteitr),"high and low bits independent");
         Check(!LayerCatalog.Enabled(layerMask,LayerKind.Proustite)&&!LayerCatalog.Enabled(layerMask,LayerKind.Silver)&&!LayerCatalog.Enabled(layerMask,(LayerKind)64),"no wrapped mask bits");
         Check(LayerCatalog.FishKinds.Length==12&&LayerCatalog.InCategory(LayerCategory.Fish).SequenceEqual(LayerCatalog.FishKinds),"one live fish category");
+        Check(LayerCatalog.MonsterKinds.Length==2&&LayerCatalog.InCategory(LayerCategory.Monster).SequenceEqual(LayerCatalog.MonsterKinds)&&
+            LayerCatalog.Biome(LayerKind.MonsterSerpent)==LayerBiome.Ocean&&LayerCatalog.Biome(LayerKind.MonsterBonemaw)==LayerBiome.Ashlands,"two marine monsters in their natural biomes");
+        Check((LayerCatalog.MonsterMask&LayerCatalog.StaticMask).IsEmpty&&(LayerCatalog.MonsterMask&LayerCatalog.FishMask).IsEmpty&&
+            LayerCatalog.MonsterMask.High==((1UL<<11)|(1UL<<12))&&LayerCatalog.MonsterKinds.All(k=>!LayerCatalog.Persisted(k)&&!LayerCatalog.DefaultVisible(k)),"monster flags independent, opt in and never persistent");
+        Check(LayerCatalog.TryMonsterKind("Serpent(Clone)",out var serpentKind)&&serpentKind==LayerKind.MonsterSerpent&&
+            LayerCatalog.TryMonsterKind("BonemawSerpent",out var bonemawKind)&&bonemawKind==LayerKind.MonsterBonemaw&&
+            !LayerCatalog.TryMonsterKind("SerpentScale",out _)&&!LayerCatalog.TryMonsterKind("TrophyBonemawSerpent",out _)&&
+            !LayerCatalog.TryKind("Serpent",out _)&&!LayerCatalog.TryFishKind("Serpent",out _),"only exact creature prefabs, never loot or fish");
+        Check(LiveSearchRange.FishRadius==200&&LiveSearchRange.MonsterDefault==500&&LiveSearchRange.MonsterRadius(2000)==1000&&LiveSearchRange.MonsterRadius(1)==100&&
+            LiveSearchRange.Contains(300,400,LiveSearchRange.MonsterDefault)&&!LiveSearchRange.Contains(300,400,LiveSearchRange.FishRadius)&&
+            !LiveSearchRange.Contains(301,400,LiveSearchRange.MonsterDefault),"larger independent horizontal radius only for monsters");
+        var monsterSnapshot=new LiveLayerSnapshot(LayerCatalog.IsMonster);
+        var monsterA=new ObservedPoint(LayerKind.MonsterSerpent,250,0,5001,400,400);
+        var monsterB=new ObservedPoint(LayerKind.MonsterBonemaw,300,0,5002,1100,1100);
+        monsterSnapshot.Replace(new[]{monsterA,monsterB,new ObservedPoint(LayerKind.FishPerch,1,1,5003)});
+        Check(monsterSnapshot.Count==2&&monsterSnapshot.Query(200,-1,500,1).Count()==2,"independent live source with coordinates outside fish radius");
+        monsterSnapshot.Replace(new[]{new ObservedPoint(LayerKind.MonsterSerpent,320,0,5001,251.5f,400)});
+        Check(monsterSnapshot.Resolve(monsterA)?.Health==251.5f&&monsterSnapshot.Resolve(monsterA)?.X==320&&monsterSnapshot.Resolve(monsterB)==null,"moving monster health and removal refresh by identity");
+        Check(MiniMapGrouping.Kind(LayerKind.MonsterSerpent)==MiniMapKind.Monster&&MiniMapGrouping.Kind(LayerKind.MonsterBonemaw)==MiniMapKind.Monster,"independent minimap monster color category");
         var liveMask=LayerCatalog.Bit(LayerKind.FishPerch)|LayerCatalog.Bit(LayerKind.FishPike)|LayerCatalog.Bit(LayerKind.FishPuffer);
         Check(liveMask.Low==(1UL<<63)&&liveMask.High==((1UL<<0)|(1UL<<10))&&
             LayerCatalog.Enabled(liveMask,LayerKind.FishPerch)&&LayerCatalog.Enabled(liveMask,LayerKind.FishPike)&&LayerCatalog.Enabled(liveMask,LayerKind.FishPuffer)&&
@@ -264,7 +283,7 @@ static class Program
             LayerCatalog.FishHome(new[]{LayerBiome.Mistlands,LayerBiome.Ocean})==LayerBiome.Shared,"union of natural biomes, one shared filter for multi-biome species");
         Check(LayerCatalog.InBiome(LayerBiome.Ocean,k=>k==LayerKind.FishPerch?LayerBiome.Ocean:LayerCatalog.Biome(k)).Contains(LayerKind.FishPerch)&&
             !LayerCatalog.InBiome(LayerBiome.Shared,k=>k==LayerKind.FishPerch?LayerBiome.Ocean:LayerCatalog.Biome(k)).Contains(LayerKind.FishPerch),"runtime habitat override moves the same filter");
-        var liveSnapshot=new LiveFishSnapshot();
+        var liveSnapshot=new LiveLayerSnapshot(LayerCatalog.IsFish);
         var liveA=new ObservedPoint(LayerKind.FishPerch,1,2,101);
         var liveB=new ObservedPoint(LayerKind.FishPerch,1,2,102);
         liveSnapshot.Replace(new[]{liveA,liveB,new ObservedPoint(LayerKind.Copper,1,2),new ObservedPoint(LayerKind.FishPike,float.NaN,2,103)});
@@ -290,6 +309,7 @@ static class Program
             var fixedStore=new ObservedLayers(liveDir,m=>throw new Exception(m));
             fixedStore.Switch("fish-world");
             Check(!fixedStore.Observe(LayerKind.FishPerch,1,2)&&fixedStore.Count==0&&!fixedStore.Contains(liveA),"live points cannot enter resource storage");
+            Check(!fixedStore.Observe(LayerKind.MonsterSerpent,250,0)&&!fixedStore.Contains(monsterA)&&fixedStore.Count==0,"monsters never enter resource storage");
             Check(fixedStore.Observe(LayerKind.Copper,1,2)&&fixedStore.Count==1,"ordinary resource persistence unchanged");
             fixedStore.Flush();fixedStore.Switch(null);fixedStore.Switch("fish-world");
             Check(fixedStore.Count==1&&fixedStore.Query(0,0,3,3).Single().Kind==LayerKind.Copper,"only static resources restored after reload");

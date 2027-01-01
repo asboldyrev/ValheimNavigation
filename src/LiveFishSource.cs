@@ -10,7 +10,7 @@ namespace ValheimNavigation
     // creature spawning, saved pins, or server requests.
     internal sealed class LiveFishSource:IDisposable
     {
-        private const float Radius=200;
+        private const int Radius=LiveSearchRange.FishRadius;
         private const float SampleInterval=.5f;
         private readonly Action<string> warn;
         private readonly Harmony hooks=new Harmony(NavigationPlugin.Guid+".live-fish");
@@ -22,7 +22,7 @@ namespace ValheimNavigation
         private float nextSample,nextSeed,nextHabitat;
         private LayerFilterMask previousMask;
         private bool previousAll,previousInterior;
-        internal LiveFishSnapshot Snapshot{get;}=new LiveFishSnapshot();
+        internal LiveLayerSnapshot Snapshot{get;}=new LiveLayerSnapshot(LayerCatalog.IsFish);
         internal int CatalogRevision{get;private set;}
         internal LiveFishSource(Action<string> warn)
         {
@@ -154,7 +154,7 @@ namespace ValheimNavigation
                     float dx=p.x-player.x,dz=p.z-player.z;
                     // Do not mix the surface with a dungeon at the same X/Z.
                     if((p.y>1000)!=interior||interior&&Mathf.Abs(p.y-player.y)>80||
-                       dx*dx+dz*dz>Radius*Radius||(!allObserved&&!Exploration.Contains(p)))continue;
+                       !LiveSearchRange.Contains(dx,dz,Radius)||(!allObserved&&!Exploration.Contains(p)))continue;
                     points.Add(new ObservedPoint(kind,p.x,p.z,fish.GetInstanceID()));
                 }
                 Snapshot.Replace(points);

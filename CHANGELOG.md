@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4 — experimental
+
+- Add opt-in active Serpent and Bonemaw layers under Monsters or Ocean/Ashlands respectively; use trophy icons on the large map, red minimap markers and a live health card.
+- Independent monster search range (500 m default, 100–1000 m); keep fish at 200 m. Sample only the game's existing Character registry at 0.5 s while the layer is displayed. Preserve exploration filters, no world simulation changes, saved records, forced sector loads or server RPCs.
+
 ## 1.2.3 — experimental
 
 - Enable Shift/Alt-click inspection of active fish and schools. Refresh member positions by runtime identity, remove missing fish, and close when none remain. Show suitable native bait with localized name and item icon; fall back to vanilla bait prefabs if the API is unavailable. Fish cards have no resource depletion controls; goals and manual pins capture the current position.

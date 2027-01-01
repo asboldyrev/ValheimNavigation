@@ -21,7 +21,7 @@ namespace ValheimNavigation
         private Vector2 origin,east,north;
         private Rect previousRect;
         private LayerFilterMask previousMask;
-        private int revision=-1,fishRevision=-1;
+        private int revision=-1,fishRevision=-1,monsterRevision=-1;
         private bool previousAll,previousDepleted,hasFrame,hasBasis,warned;
         private float refreshAt;
 
@@ -29,7 +29,7 @@ namespace ValheimNavigation
         internal void Hide()
         {
             legend.Hide();if(dots!=null&&dots.gameObject.activeSelf)dots.gameObject.SetActive(false);
-            revision=fishRevision=-1;hasFrame=false;refreshAt=0;groups.Clear();
+            revision=fishRevision=monsterRevision=-1;hasFrame=false;refreshAt=0;groups.Clear();
         }
         private void Detach()
         {
@@ -62,7 +62,7 @@ namespace ValheimNavigation
                 uv.x,uv.y,uv.width,uv.height,r.xMin,r.yMin,r.width,r.height,out frame);
         }
         private static float Scale(Rect r)=>Mathf.Clamp(Mathf.Min(r.width,r.height)/240f,.75f,1.8f);
-        private void Rebuild(ObservedLayers store,LiveFishSnapshot fish,MiniMapProjection frame,Rect rect,float scale,LayerFilterMask mask,bool allObserved,bool showDepleted)
+        private void Rebuild(ObservedLayers store,LiveLayerSnapshot fish,LiveLayerSnapshot monsters,MiniMapProjection frame,Rect rect,float scale,LayerFilterMask mask,bool allObserved,bool showDepleted)
         {
             // Invert the actual viewport corners for an indexed world-space query.
             double minX=double.PositiveInfinity,maxX=double.NegativeInfinity,minZ=double.PositiveInfinity,maxZ=double.NegativeInfinity;
@@ -77,7 +77,8 @@ namespace ValheimNavigation
                 x1=Mathf.Clamp((float)maxX,-100000,100000),z1=Mathf.Clamp((float)maxZ,-100000,100000);
             var fixedPoints=(mask&LayerCatalog.StaticMask).IsEmpty?Enumerable.Empty<ObservedPoint>():store.Query(x0,z0,x1,z1);
             var livePoints=(mask&LayerCatalog.FishMask).IsEmpty?Enumerable.Empty<ObservedPoint>():fish.Query(x0,z0,x1,z1);
-            foreach(var point in fixedPoints.Concat(livePoints))
+            var monsterPoints=(mask&LayerCatalog.MonsterMask).IsEmpty?Enumerable.Empty<ObservedPoint>():monsters.Query(x0,z0,x1,z1);
+            foreach(var point in fixedPoints.Concat(livePoints).Concat(monsterPoints))
             {
                 if(!MiniMapGrouping.Includes(point,mask,showDepleted)||
                     (!allObserved&&!Exploration.Contains(new Vector3(point.X,0,point.Z))))continue;
@@ -88,12 +89,12 @@ namespace ValheimNavigation
             groups=MiniMapGrouping.Build(candidates,MiniMapGrouping.Radius*scale);
             if(groups.Count>MaxClusters)
             {
-                groups=groups.OrderBy(g=>Math.Pow(g.Anchor.X-rect.center.x,2)+Math.Pow(g.Anchor.Y-rect.center.y,2)).Take(MaxClusters).ToList();
+                groups=groups.OrderBy(g=>(g.Categories&(1<<(int)MiniMapKind.Monster))==0).ThenBy(g=>Math.Pow(g.Anchor.X-rect.center.x,2)+Math.Pow(g.Anchor.Y-rect.center.y,2)).Take(MaxClusters).ToList();
             }
-            groupFrame=frame;revision=store.Revision;fishRevision=fish.Revision;previousMask=mask;previousAll=allObserved;previousDepleted=showDepleted;
+            groupFrame=frame;revision=store.Revision;fishRevision=fish.Revision;monsterRevision=monsters.Revision;previousMask=mask;previousAll=allObserved;previousDepleted=showDepleted;
             refreshAt=Time.unscaledTime+.25f;
         }
-        internal void Render(ObservedLayers store,LiveFishSnapshot fish,bool enabled,LayerFilterMask mask,bool allObserved,bool showDepleted,bool showLegend,string fishLegend=null)
+        internal void Render(ObservedLayers store,LiveLayerSnapshot fish,LiveLayerSnapshot monsters,bool enabled,LayerFilterMask mask,bool allObserved,bool showDepleted,bool showLegend,string fishLegend=null)
         {
             if(!enabled||mask.IsEmpty||!store.Ready||(!allObserved&&!Exploration.Available))
             {
@@ -118,14 +119,14 @@ namespace ValheimNavigation
                     dots.rectTransform.offsetMin=Vector2.zero;dots.rectTransform.offsetMax=Vector2.zero;
                 }
                 bool geometryChanged=!hasFrame||!rect.Equals(previousRect)||!frame.SameScale(previousFrame);
-                bool rebuild=geometryChanged||revision!=store.Revision||fishRevision!=fish.Revision||previousMask!=mask||previousAll!=allObserved||
+                bool rebuild=geometryChanged||revision!=store.Revision||fishRevision!=fish.Revision||monsterRevision!=monsters.Revision||previousMask!=mask||previousAll!=allObserved||
                     previousDepleted!=showDepleted||Time.unscaledTime>=refreshAt||frame.PanSquared(groupFrame)>36*scale*scale;
-                if(rebuild)Rebuild(store,fish,frame,rect,scale,mask,allObserved,showDepleted);
+                if(rebuild)Rebuild(store,fish,monsters,frame,rect,scale,mask,allObserved,showDepleted);
                 if(!dots.gameObject.activeSelf)dots.gameObject.SetActive(true);
                 if(rebuild||!hasFrame||frame.PanSquared(previousFrame)>0)
                     dots.SetPoints(groups,frame,rect,scale);
                 previousFrame=frame;previousRect=rect;hasFrame=true;
-                legend.Render(image,showLegend,!(mask&LayerCatalog.StaticMask).IsEmpty,fishLegend,!(mask&LayerCatalog.FishMask).IsEmpty);
+                legend.Render(image,showLegend,!(mask&LayerCatalog.StaticMask).IsEmpty,fishLegend,!(mask&LayerCatalog.FishMask).IsEmpty,!(mask&LayerCatalog.MonsterMask).IsEmpty);
             }
             catch(Exception e)
             {
@@ -150,7 +151,8 @@ namespace ValheimNavigation
             new Color32(94,219,239,255),  // special: cyan
             new Color32(188,151,255,255), // locations: violet
             new Color32(255,99,115,255),  // spawners: red
-            new Color32(100,161,255,255)  // active fish: blue
+            new Color32(100,161,255,255), // active fish: blue
+            new Color32(231,55,43,255)   // live monsters: red
         };
         internal static Color32 Tint(MiniMapKind kind)=>Tints[(int)kind];
         private List<MiniMapCluster> groups=new List<MiniMapCluster>();

@@ -55,6 +55,7 @@ namespace ValheimNavigation
         {
             if(p==null||!config.LayersEnabled.Value||!LayerCatalog.Enabled(config.LayerMask,p.Kind))return null;
             if(LayerCatalog.IsFish(p.Kind))p=config.LiveFish.Snapshot.Resolve(p);
+            else if(LayerCatalog.IsMonster(p.Kind))p=config.LiveMonsters.Snapshot.Resolve(p);
             else if(!config.Layers.Contains(p))return null;
             return p!=null&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)))?p:null;
         }
@@ -392,7 +393,7 @@ namespace ValheimNavigation
                     Ui.Set(fishZoneStatus,!config.FishZones.Ready?L("Waiting for data","Ожидание данных","Warte auf Daten"):
                         config.FishZones.Store.Count==0?L("Explore nearby water","Исследуйте водоём","Gewässer erkunden"):
                         L("Potential habitats (teal)","Зоны обитания (бирюзовые)","Mögliche Habitate (türkis)"));
-                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LiveFish.Snapshot,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value,config.LayerShowDepleted.Value);
+                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LiveFish.Snapshot,config.LiveMonsters.Snapshot,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value,config.LayerShowDepleted.Value);
                 else layersView.Hide();
                 if(layersStatus!=null)
                 {
@@ -517,8 +518,8 @@ namespace ValheimNavigation
                 NavigationMath.Distance(p.X-player.x,p.Z-player.z),L("m","м","m"),L("km","км","km")));
             if(layerAvailability!=null)
             {
-                Ui.Set(layerAvailability,AvailabilityText(p));
-                layerAvailability.color=U.C(p.State==ResourceState.Available?Tone.Accent:p.State==ResourceState.Unknown?Tone.Muted:Tone.Ink);
+                Ui.Set(layerAvailability,LayerCatalog.IsMonster(p.Kind)?MonsterHealthText(p):AvailabilityText(p));
+                layerAvailability.color=U.C(LayerCatalog.IsMonster(p.Kind)||p.State==ResourceState.Available?Tone.Accent:p.State==ResourceState.Unknown?Tone.Muted:Tone.Ink);
             }
             if(layerDepletionButton!=null)
             {
@@ -552,6 +553,13 @@ namespace ValheimNavigation
                 default:return Minimap.PinType.Icon3;
             }
         }
+        private static string MonsterHealthText(ObservedPoint p)
+        {
+            string prefix=L("Health: ","Здоровье: ","Gesundheit: ");
+            if(float.IsNaN(p.Health)||float.IsInfinity(p.Health)||p.Health<0)return prefix+"—";
+            string hp=p.Health.ToString("0.#");
+            return prefix+hp+(float.IsNaN(p.MaxHealth)||float.IsInfinity(p.MaxHealth)||p.MaxHealth<=0?"":" / "+p.MaxHealth.ToString("0.#"));
+        }
         private static string LayerMemberText(ObservedPoint member,bool selected)
             =>(selected?"✓ ":"")+(member.State==ResourceState.Depleted?"× ":member.State==ResourceState.Picked?"○ ":"")+MapLayersView.Name(member.Kind)+" · "+Pair(LayerPoint(member));
         private static string BaitName(ItemDrop bait)
@@ -578,16 +586,16 @@ namespace ValheimNavigation
             if(!LayerCardOpen)return;
             Remove(ref layerCard);Remove(ref layerScrim);
             layerDistance=layerCardStatus=layerAvailability=layerChecked=layerCoordinates=null;layerDepletionButton=null;layerMemberLabels.Clear();
-            var p=layerSelection[layerSelected];bool isFish=LayerCatalog.IsFish(p.Kind);
+            var p=layerSelection[layerSelected];bool isFish=LayerCatalog.IsFish(p.Kind),isMonster=LayerCatalog.IsMonster(p.Kind),isLive=LayerCatalog.IsLive(p.Kind);
             layerScrim=Ui.Node(canvas.Root,"Layer card input blocker");Ui.Stretch(layerScrim);
             var overlay=layerScrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
             bool multiple=layerSelection.Length>1;
             int pages=(layerSelection.Length+LayerCardPageSize-1)/LayerCardPageSize;
             layerCardPage=Mathf.Clamp(layerCardPage,0,pages-1);
             int start=layerCardPage*LayerCardPageSize,rows=Math.Min(LayerCardPageSize,layerSelection.Length-start);
-            var heights=isFish?new List<float>{28,24,28,24,30,24,24}:new List<float>{28,24,28,24,24,24,24};
+            var heights=isLive?new List<float>{28,24,28,24,30,24,24}:new List<float>{28,24,28,24,24,24,24};
             if(multiple){for(int i=0;i<rows;i++)heights.Add(30);heights.Add(30);}
-            heights.AddRange(isFish?new[]{30f,30f,30f}:new[]{30f,30f,30f,30f});
+            heights.AddRange(isLive?new[]{30f,30f,30f}:new[]{30f,30f,30f,30f});
             float h=UiLayout.StackHeight(heights.ToArray()),w=Mathf.Min(440,area.width-24);
             layerCard=Panel("Observed object card",area.center.x-w/2,area.center.y-h/2,w,h);
             var header=U.Row(layerCard,"Layer object",6);Ui.Size(header,h:28,flexH:0);
@@ -596,14 +604,16 @@ namespace ValheimNavigation
             image.sprite=MapLayersView.Icon(p.Kind,out bool item);image.enabled=image.sprite!=null;image.color=item?Color.white:MapLayersView.Tint(p.Kind);
             var title=Text(header,MapLayersView.Name(p.Kind),TextRole.Title,Tone.Accent,28);U.FitLabel(title);
             Text(layerCard,isFish?L("Current fish position","Текущая позиция рыбы","Aktuelle Fischposition"):
+                isMonster?L("Current monster position","Текущая позиция монстра","Aktuelle Monsterposition"):
                 L("Last known location","Последнее известное место","Zuletzt bekannter Ort"),TextRole.Caption,Tone.Muted,24);
             var coords=U.Row(layerCard,"Object coordinates",4);Ui.Size(coords,h:28,flexH:0);
             layerCoordinates=Text(coords,Pair(LayerPoint(p)),TextRole.Data,Tone.Ink,28);U.FitLabel(layerCoordinates);
             U.CopyButton(coords,()=>LayerAction(point=>{GUIUtility.systemCopyBuffer=CopyPair(LayerPoint(point));Ui.Set(layerCardStatus,L("Coordinates copied","Координаты скопированы","Koordinaten kopiert"));}));
             layerDistance=Text(layerCard,"",TextRole.Data,Tone.Ink,24);
-            if(isFish)
+            if(isLive)
             {
-                BuildBaitRow(p);
+                if(isFish)BuildBaitRow(p);
+                else layerAvailability=Text(layerCard,MonsterHealthText(p),TextRole.Body,Tone.Accent,30);
                 var note=Text(layerCard,L("Goal and pin use a fixed position","Цель и метка фиксируют позицию","Ziel und Markierung sind ortsfest"),TextRole.Caption,Tone.Muted,24);U.FitLabel(note);
             }
             else
@@ -613,6 +623,7 @@ namespace ValheimNavigation
             }
             layerCardStatus=Text(layerCard,multiple?L("Objects: ","Объектов: ","Objekte: ")+layerSelection.Length:
                 isFish?L("Live fish","Активная рыба","Lebender Fisch"):
+                isMonster?L("Live monster","Активный монстр","Lebendes Monster"):
                 L("Last known state, not live guarantee","Состояние на момент проверки","Zuletzt bekannter Zustand"),TextRole.Caption,Tone.Muted,24);
             if(multiple)
             {
@@ -637,7 +648,7 @@ namespace ValheimNavigation
                 var pos=LayerPoint(point);string name=MapLayersView.Name(point.Kind);var pinType=LayerPinType(point.Kind);
                 CloseLayerCard();OpenEditor(null,pos,name,pinType);
             })).interactable=MapBridge.CanEdit;
-            if(!isFish)layerDepletionButton=Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
+            if(!isLive)layerDepletionButton=Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
                 L("Mark depleted","Пометить исчерпанным","Als erschöpft markieren"),()=>LayerAction(point=>{
                     if(point.State==ResourceState.Depleted)config.Layers.RestoreAvailability(point);
                     else config.Layers.SetManual(point,true);

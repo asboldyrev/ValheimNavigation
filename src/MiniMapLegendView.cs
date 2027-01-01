@@ -19,7 +19,7 @@ namespace ValheimNavigation
         private float width;
         private int columns;
         private string currentFish;
-        private bool currentResources,currentLiveFish;
+        private bool currentResources,currentLiveFish,currentMonsters;
         private bool warned;
         private readonly Action<string> warn;
         internal MiniMapLegendView(Action<string> warn){this.warn=warn;}
@@ -32,18 +32,19 @@ namespace ValheimNavigation
                 case MiniMapKind.Storage:return NavigationPlugin.L("Storage","Хранилища","Lager");
                 case MiniMapKind.Special:return NavigationPlugin.L("Special","Особые ресурсы","Besondere");
                 case MiniMapKind.Fish:return NavigationPlugin.L("Fish","Рыбы","Fische");
+                case MiniMapKind.Monster:return NavigationPlugin.L("Monsters","Монстры","Monster");
                 case MiniMapKind.Locations:return NavigationPlugin.L("Locations","Локации","Orte");
                 default:return NavigationPlugin.L("Spawners","Спавнеры","Spawner");
             }
         }
         internal void Hide()=>canvas?.Visible(false);
-        private void Build(float w,int cols,bool resources,string fish,bool liveFish)
+        private void Build(float w,int cols,bool resources,string fish,bool liveFish,bool monsters)
         {
             Ui.Clear(canvas.Root);
             var u=ModCore.UI;
             panel=u.Panel(canvas.Root,"Minimap resource legend",Surface.Window,ModCore.PanelAlpha,false);
             const float pad=5, row=19;
-            var kinds=((MiniMapKind[])Enum.GetValues(typeof(MiniMapKind))).Where(k=>k==MiniMapKind.Fish?liveFish:resources).ToArray();
+            var kinds=((MiniMapKind[])Enum.GetValues(typeof(MiniMapKind))).Where(k=>k==MiniMapKind.Fish?liveFish:k==MiniMapKind.Monster?monsters:resources).ToArray();
             float cell=(w-2*pad)/cols;
             for(int i=0;i<kinds.Length;i++)
             {
@@ -70,11 +71,11 @@ namespace ValheimNavigation
                 Ui.Stretch(text.rectTransform,17,0,1,0);text.fontSize=13;text.enableAutoSizing=true;text.fontSizeMin=10;text.fontSizeMax=13;
                 text.margin=Vector4.zero;text.overflowMode=TextOverflowModes.Ellipsis;
             }
-            width=w;columns=cols;revision=ModCore.Revision.ToString();currentFish=fish;currentResources=resources;currentLiveFish=liveFish;
+            width=w;columns=cols;revision=ModCore.Revision.ToString();currentFish=fish;currentResources=resources;currentLiveFish=liveFish;currentMonsters=monsters;
         }
-        internal void Render(RawImage image,bool enabled,bool resources=true,string fish=null,bool liveFish=false)
+        internal void Render(RawImage image,bool enabled,bool resources=true,string fish=null,bool liveFish=false,bool monsters=false)
         {
-            if(!enabled||!resources&&!liveFish&&string.IsNullOrEmpty(fish)){Hide();return;}
+            if(!enabled||!resources&&!liveFish&&!monsters&&string.IsNullOrEmpty(fish)){Hide();return;}
             try
             {
                 if(image==null||!image.isActiveAndEnabled||image.canvasRenderer.cull||
@@ -84,10 +85,10 @@ namespace ValheimNavigation
                 float desired=Mathf.Clamp(bounds.width/240f,.75f,2.5f)*1080f/Mathf.Max(1,Screen.height);
                 float factor=canvas.Scale(desired),w=bounds.width/factor;
                 int cols=w>=155?2:1;
-                float h=10+Mathf.CeilToInt(((resources?6f:0f)+(liveFish?1:0)+(string.IsNullOrEmpty(fish)?0:1))/cols)*19;
+                float h=10+Mathf.CeilToInt(((resources?6f:0f)+(liveFish?1:0)+(monsters?1:0)+(string.IsNullOrEmpty(fish)?0:1))/cols)*19;
                 float top=bottom/factor-4;
                 if(w<80||top-h<0){Hide();return;}
-                if(panel==null||Mathf.Abs(width-w)>.5f||cols!=columns||revision!=ModCore.Revision.ToString()||fish!=currentFish||resources!=currentResources||liveFish!=currentLiveFish)Build(w,cols,resources,fish,liveFish);
+                if(panel==null||Mathf.Abs(width-w)>.5f||cols!=columns||revision!=ModCore.Revision.ToString()||fish!=currentFish||resources!=currentResources||liveFish!=currentLiveFish||monsters!=currentMonsters)Build(w,cols,resources,fish,liveFish,monsters);
                 Ui.Place(panel,Vector2.zero,new Vector2(.5f,1),bounds.center.x/factor,top,w,h);
                 canvas.Visible(true);
             }

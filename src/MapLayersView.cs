@@ -14,10 +14,10 @@ namespace ValheimNavigation
         private const float Margin=144;
         private sealed class Marker{internal RectTransform Root;internal TextMeshProUGUI Label;internal Image Icon;internal LayerGroup Group;internal int LayoutCount=-1,LayoutPercent=-1;internal LayerMarkerLayout Layout;}
         private readonly List<Marker> pool=new List<Marker>();
-        private List<LayerGroup> groups=new List<LayerGroup>(),fishGroups=new List<LayerGroup>();
+        private List<LayerGroup> groups=new List<LayerGroup>(),fishGroups=new List<LayerGroup>(),monsterGroups=new List<LayerGroup>();
         private RectTransform root;
         private float refreshAt,explorationAt;
-        private int revision=-1,fishRevision=-1,previousRadius;
+        private int revision=-1,fishRevision=-1,monsterRevision=-1,previousRadius;
         private LayerFilterMask mask;
         private static readonly Dictionary<LayerKind,Sprite> itemIcons=new Dictionary<LayerKind,Sprite>();
         private static ObjectDB iconDb;
@@ -49,6 +49,7 @@ namespace ValheimNavigation
                 case LayerCategory.Settlement:return NavigationPlugin.L("Settlements","Поселения","Siedlungen");
                 case LayerCategory.Spawner:return NavigationPlugin.L("Spawners","Спавнеры","Spawner");
                 case LayerCategory.Fish:return NavigationPlugin.L("Fish","Рыбы","Fische");
+                case LayerCategory.Monster:return NavigationPlugin.L("Monsters","Монстры","Monster");
                 case LayerCategory.Storage:return NavigationPlugin.L("Storage","Хранилища","Lagerbehälter");
                 default:return NavigationPlugin.L("Landmarks","Особые локации","Besondere Orte");
             }
@@ -102,11 +103,11 @@ namespace ValheimNavigation
             return LayerSelection.Snapshot(pool.Where(m=>m.Group!=null&&m.Root.gameObject.activeInHierarchy&&
                 RectTransformUtility.RectangleContainsScreenPoint(m.Root,screen)).Select(m=>m.Group),player.x,player.z);
         }
-        internal void ForgetView(){root=null;pool.Clear();groups.Clear();fishGroups.Clear();revision=fishRevision=-1;refreshAt=explorationAt=0;}
+        internal void ForgetView(){root=null;pool.Clear();groups.Clear();fishGroups.Clear();monsterGroups.Clear();revision=fishRevision=monsterRevision=-1;refreshAt=explorationAt=0;}
         internal void Hide()
         {
             if(root!=null)root.gameObject.SetActive(false);
-            VisibleGroups=TotalGroups=VisibleObjects=0;revision=fishRevision=-1;refreshAt=explorationAt=0;
+            VisibleGroups=TotalGroups=VisibleObjects=0;revision=fishRevision=monsterRevision=-1;refreshAt=explorationAt=0;
         }
         private Marker Get(Ui u,int i)
         {
@@ -118,7 +119,7 @@ namespace ValheimNavigation
             var icon=Ui.Node(r,"Resource icon");var image=icon.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
             var marker=new Marker{Root=r,Label=text,Icon=image};pool.Add(marker);return marker;
         }
-        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,LiveFishSnapshot fish,LayerFilterMask enabledMask,bool allObserved,int markerPercent,int groupRadius,bool showDepleted)
+        internal void Render(Ui u,Transform parent,Rect area,float factor,ObservedLayers store,LiveLayerSnapshot fish,LiveLayerSnapshot monsters,LayerFilterMask enabledMask,bool allObserved,int markerPercent,int groupRadius,bool showDepleted)
         {
             if(enabledMask.IsEmpty||!store.Ready||(!allObserved&&!Exploration.Available)){Hide();return;}
             var origin=area.center;
@@ -143,7 +144,8 @@ namespace ValheimNavigation
             // below follows the exact current projection on every rendered frame.
             bool rebuildStatic=changed||(now>=refreshAt&&(moved||zoomChanged||now>=explorationAt));
             bool rebuildFish=rebuildStatic||fishRevision!=fish.Revision;
-            if(rebuildStatic||rebuildFish)
+            bool rebuildMonsters=rebuildStatic||monsterRevision!=monsters.Revision;
+            if(rebuildStatic||rebuildFish||rebuildMonsters)
             {
                 float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
                 foreach(float sx in new[]{area.xMin-Margin,area.xMax+Margin})foreach(float sy in new[]{area.yMin-Margin,area.yMax+Margin})
@@ -178,6 +180,11 @@ namespace ValheimNavigation
                     fishGroups=(enabledMask&LayerCatalog.FishMask).IsEmpty?new List<LayerGroup>():Build(fish.Query(minX,minZ,maxX,maxZ));
                     fishRevision=fish.Revision;
                 }
+                if(rebuildMonsters)
+                {
+                    monsterGroups=(enabledMask&LayerCatalog.MonsterMask).IsEmpty?new List<LayerGroup>():Build(monsters.Query(minX,minZ,maxX,maxZ));
+                    monsterRevision=monsters.Revision;
+                }
             }
             if(root==null)
             {
@@ -187,7 +194,7 @@ namespace ValheimNavigation
             float size=markerPercent/100f,edge=24*size;
             var bounds=Rect.MinMaxRect(area.xMin+edge,area.yMin+edge,area.xMax-edge,area.yMax-edge);
             int used=0;TotalGroups=VisibleObjects=0;
-            foreach(var g in fishGroups.Concat(groups))
+            foreach(var g in monsterGroups.Concat(fishGroups).Concat(groups))
             {
                 var p=g.Anchor.World;var pos=Project(p.X,p.Z);
                 if(!bounds.Contains(pos))continue;

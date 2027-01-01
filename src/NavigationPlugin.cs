@@ -7,7 +7,7 @@ using UnityEngine;
 using ValheimModCore;
 namespace ValheimNavigation
 {
-    [BepInPlugin(Guid,"ValheimNavigation","1.2.3")]
+    [BepInPlugin(Guid,"ValheimNavigation","1.2.4")]
     [BepInDependency(ModCore.Guid,ModCore.Version)]
     public sealed class NavigationPlugin:BaseUnityPlugin
     {
@@ -22,6 +22,8 @@ namespace ValheimNavigation
         internal ConfigEntry<int> LayerFishSpecies;
         internal FishZoneSource FishZones { get; private set; }
         internal LiveFishSource LiveFish { get; private set; }
+        internal LiveMonsterSource LiveMonsters { get; private set; }
+        internal ConfigEntry<int> MonsterSearchRadius;
         private FishZoneView fishZoneView;
         internal ConfigEntry<PinMode> Mode;
         private ModRegistration registration;
@@ -81,6 +83,8 @@ namespace ValheimNavigation
             FishZones=new FishZoneSource(System.IO.Path.Combine(Paths.ConfigPath,"ValheimNavigation","fishzones"),m=>Logger.LogWarning(m));
             fishZoneView=new FishZoneView(m=>Logger.LogWarning(m));
             LiveFish=new LiveFishSource(m=>Logger.LogWarning(m));
+            LiveMonsters=new LiveMonsterSource(m=>Logger.LogWarning(m));
+            MonsterSearchRadius=Config.Bind("Layers","Monster search radius",LiveSearchRange.MonsterDefault,new ConfigDescription("Maximum range for already loaded monsters only; does not increase simulation distance or change fish range.",new AcceptableValueRange<int>(LiveSearchRange.MonsterMin,LiveSearchRange.MonsterMax)));
             Scale=Int("Relative scale",100,60,150);Width=Int("Width",620,360,900);
             Offset=Int("Top offset",16,0,350);Fov=Int("Angular span",120,60,180);Range=Int("Range metres",2000,100,10000);
             Mode=Config.Bind("Compass","Pin mode",PinMode.Selected);
@@ -134,12 +138,13 @@ namespace ValheimNavigation
             s.AddToggle(LayerShowMiniMapLegend,()=>L("Show minimap marker legend","Показывать легенду миникарты","Legende der Minikarte anzeigen"));
             s.AddToggle(LayerAllObserved,()=>L("Include loaded objects behind fog","Объекты за туманом войны","Geladene Objekte hinter Nebel"));
             s.AddSlider(LayerMarkerScale,()=>L("Layer marker size","Размер обозначений слоёв","Größe der Ebenensymbole"),75,150,v=>v+"%");
+            s.AddSlider(MonsterSearchRadius,()=>L("Monster detection radius","Радиус обнаружения монстров","Monstererkennungsradius"),LiveSearchRange.MonsterMin,LiveSearchRange.MonsterMax,v=>v+" m");
             s.AddSlider(LayerGroupRadius,()=>L("Layer grouping radius","Радиус объединения слоёв","Gruppierungsradius"),32,120,v=>v+"");
             s=registration.AddSection(()=>L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             s.AddHotkey("compass",toggle,()=>L("Toggle compass","Переключить компас","Kompass umschalten"),()=>Show.Value=!Show.Value);
             s.AddHotkey("track",track,()=>L("Track pin under map cursor","Отслеживать метку под курсором карты","Markierung unter Kartenzeiger verfolgen"),TrackCursor);
             s.AddHotkey("clearGoal",clearGoal,()=>L("Clear temporary goal","Убрать временную цель","Temporäres Ziel löschen"),()=>{Goal.Clear();worldMap?.CancelGoalPick();});
-            Logger.LogInfo("ValheimNavigation 1.2.3 initialized. Saved pin reader: "+GamePins.Available);
+            Logger.LogInfo("ValheimNavigation 1.2.4 initialized. Saved pin reader: "+GamePins.Available);
         }
         private void TrackCursor()
         {
@@ -166,12 +171,12 @@ namespace ValheimNavigation
                 var player=Player.m_localPlayer;
                 if(player==null||Minimap.instance==null)
                 {
-                    compass.Hide();picker.Hide();worldMap.Hide();miniMapLayers.Reset();fishZoneView.Reset();FishZones.Switch(null);LiveFish.Switch(null);worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
+                    compass.Hide();picker.Hide();worldMap.Hide();miniMapLayers.Reset();fishZoneView.Reset();FishZones.Switch(null);LiveFish.Switch(null);LiveMonsters.Switch(null);worldMap.ResetFilters();store.Switch(null);Colors.Switch(null);Goal.Switch(null);Layers.Switch(null);layerScope=null;layerObserver.Reset();farmSource.Clear();FarmSectors.Clear();pins.Clear();nextScan=0;return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
                     nextScan=Time.unscaledTime+.4f;
-                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){miniMapLayers.Reset();fishZoneView.Reset();FishZones.Switch(scope);LiveFish.Switch(scope);layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
+                    var scope=GamePins.Scope();store.Switch(scope);Colors.Switch(scope);Goal.Switch(scope);if(layerScope!=scope){miniMapLayers.Reset();fishZoneView.Reset();FishZones.Switch(scope);LiveFish.Switch(scope);LiveMonsters.Switch(scope);layerScope=scope;Layers.Switch(scope);layerObserver.Reset();FarmSectors.Clear();}pins=ReadPins();
                     FarmSectors.Refresh(LayersEnabled.Value&&LayerFarmSectors.Value&&EnhancedMap.Value&&GamePins.Large);
                 }
                 if(!FarmPins.Value&&farmSource.Pins.Count>0){farmSource.Clear();pins=GamePins.ReadSaved();}
@@ -181,6 +186,7 @@ namespace ValheimNavigation
                 bool map=GamePins.Large;
                 bool small=LayerShowOnMiniMap.Value&&Minimap.instance.m_mode==Minimap.MapMode.Small;
                 LiveFish.Tick(player.transform.position,enabledMask,scopedLayers,(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)||small,LayerAllObserved.Value);
+                LiveMonsters.Tick(player.transform.position,enabledMask,scopedLayers,(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)||small,LayerAllObserved.Value,MonsterSearchRadius.Value);
                 bool fishEnabled=scopedLayers&&LayerFishZones.Value;
                 FishZones.Tick(player.transform.position,fishEnabled);
                 if(fishEnabled&&FishZones.Ready&&FishZones.Selection(LayerFishSpecies.Value)==0)LayerFishSpecies.Value=0;
@@ -188,7 +194,7 @@ namespace ValheimNavigation
                 // The small map uses exactly the large-map resource filter mask,
                 // fog and depleted rules. The compass and native pins are independent.
                 if(LayerShowOnMiniMap.Value&&LayersEnabled.Value&&Minimap.instance.m_mode==Minimap.MapMode.Small&&LayerScopeCurrent)
-                    miniMapLayers.Render(Layers,LiveFish.Snapshot,true,enabledMask,LayerAllObserved.Value,LayerShowDepleted.Value,LayerShowMiniMapLegend.Value,fishLegend);
+                    miniMapLayers.Render(Layers,LiveFish.Snapshot,LiveMonsters.Snapshot,true,enabledMask,LayerAllObserved.Value,LayerShowDepleted.Value,LayerShowMiniMapLegend.Value,fishLegend);
                 else miniMapLayers.Hide();
                 bool largeRendered=false;
                 if(map&&EnhancedMap.Value&&!ModCore.SettingsOpen)
