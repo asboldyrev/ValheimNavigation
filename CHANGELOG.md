@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.5 — experimental
+
+- Remove potential fishing zones, terrain surveying, zone cache access, map/minimap overlay, legend and controls. Keep native spawn biome metadata for live fish grouping and native bait inspection.
+- Use a single fixed 200 m horizontal detection range for live fish and both marine monsters. Remove the independent monster radius setting; retain filters, cards and passive loaded-entity sampling. Existing obsolete settings and zone-cache files are ignored.
+
 ## 1.2.4 — experimental
 
 - Add opt-in active Serpent and Bonemaw layers under Monsters or Ocean/Ashlands respectively; use trophy icons on the large map, red minimap markers and a live health card.

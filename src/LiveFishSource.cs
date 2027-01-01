@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -10,7 +12,7 @@ namespace ValheimNavigation
     // creature spawning, saved pins, or server requests.
     internal sealed class LiveFishSource:IDisposable
     {
-        private const int Radius=LiveSearchRange.FishRadius;
+        private static readonly FieldInfo ZoneCtrl=AccessTools.Field(typeof(ZoneSystem),"m_zoneCtrlPrefab");
         private const float SampleInterval=.5f;
         private readonly Action<string> warn;
         private readonly Harmony hooks=new Harmony(NavigationPlugin.Guid+".live-fish");
@@ -58,6 +60,28 @@ namespace ValheimNavigation
             }
             if((mask&~covered)!=0)yield return LayerBiome.Shared;
         }
+        // Native spawn definitions are used only for grouping live species; no terrain survey.
+        private static object Read(object value,string field)=>value==null?null:AccessTools.Field(value.GetType(),field)?.GetValue(value);
+        private static IEnumerable<object> SpawnEntries()
+        {
+            var zone=ZoneSystem.instance;
+            if(zone==null||ZoneCtrl==null)yield break;
+            var prefab=ZoneCtrl.GetValue(zone) as GameObject;
+            var system=prefab==null?null:prefab.GetComponent<SpawnSystem>();
+            if(system==null)yield break;
+            if(Read(system,"m_spawnLists") is IEnumerable groups)
+                foreach(var group in groups)if(Read(group,"m_spawners") is IEnumerable spawners)
+                    foreach(var spawn in spawners)yield return spawn;
+            if(Read(system,"m_spawners") is IEnumerable oldList)
+                foreach(var spawn in oldList)yield return spawn;
+        }
+        private static bool EnabledPrefab(object spawn,out GameObject prefab)
+        {
+            prefab=Read(spawn,"m_prefab") as GameObject;
+            return prefab!=null&&Read(spawn,"m_enabled") is bool enabled&&enabled&&
+                !(Read(spawn,"m_devDisabled") is bool disabled&&disabled)&&
+                !(Read(spawn,"m_spawnChance") is float chance&&chance<=0);
+        }
         private void RefreshHabitats(float now)
         {
             if(now<nextHabitat)return;
@@ -65,10 +89,10 @@ namespace ValheimNavigation
             try
             {
                 var biomes=new Dictionary<LayerKind,int>();
-                foreach(var spawn in FishZoneSource.SpawnEntries())
+                foreach(var spawn in SpawnEntries())
                 {
-                    if(!FishZoneSource.EnabledPrefab(spawn,out var prefab)||!LayerCatalog.TryFishKind(prefab.name,out var kind)||
-                       prefab.GetComponent<Fish>()==null||!(FishZoneSource.Read(spawn,"m_biome") is Heightmap.Biome flags)||(int)flags==0)continue;
+                    if(!EnabledPrefab(spawn,out var prefab)||!LayerCatalog.TryFishKind(prefab.name,out var kind)||
+                       prefab.GetComponent<Fish>()==null||!(Read(spawn,"m_biome") is Heightmap.Biome flags)||(int)flags==0)continue;
                     biomes.TryGetValue(kind,out int mask);biomes[kind]=mask|(int)flags;
                 }
                 if(biomes.Count==0)return; // use documented vanilla home groups until game rules load
@@ -89,14 +113,14 @@ namespace ValheimNavigation
             try
             {
                 var fish=loaded.FirstOrDefault(f=>f!=null&&f.GetInstanceID()==point.LiveId);
-                if(fish!=null&&FishZoneSource.Read(fish,"m_baits") is System.Collections.IEnumerable entries)
+                if(fish!=null&&Read(fish,"m_baits") is System.Collections.IEnumerable entries)
                 {
                     var result=new List<ItemDrop>();
                     var seen=new HashSet<string>(StringComparer.Ordinal);
                     foreach(var entry in entries)
                     {
-                        if(FishZoneSource.Read(entry,"m_chance") is float chance&&chance<=0)continue;
-                        if(!(FishZoneSource.Read(entry,"m_bait") is ItemDrop bait)||bait==null||bait.m_itemData?.m_shared==null)continue;
+                        if(Read(entry,"m_chance") is float chance&&chance<=0)continue;
+                        if(!(Read(entry,"m_bait") is ItemDrop bait)||bait==null||bait.m_itemData?.m_shared==null)continue;
                         if(seen.Add(bait.m_itemData.m_shared.m_name))result.Add(bait);
                     }
                     return result.ToArray(); // authoritative even if no bait is accepted
@@ -154,7 +178,7 @@ namespace ValheimNavigation
                     float dx=p.x-player.x,dz=p.z-player.z;
                     // Do not mix the surface with a dungeon at the same X/Z.
                     if((p.y>1000)!=interior||interior&&Mathf.Abs(p.y-player.y)>80||
-                       !LiveSearchRange.Contains(dx,dz,Radius)||(!allObserved&&!Exploration.Contains(p)))continue;
+                       !LiveSearchRange.Contains(dx,dz)||(!allObserved&&!Exploration.Contains(p)))continue;
                     points.Add(new ObservedPoint(kind,p.x,p.z,fish.GetInstanceID()));
                 }
                 Snapshot.Replace(points);

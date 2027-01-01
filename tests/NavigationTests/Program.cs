@@ -13,29 +13,6 @@ static class Program
         Check(PinEditName.Latest(null,null)=="","missing names normalize to empty");
         Check(PinEditName.Clean(PinEditName.Latest("Old","  Новый <дом>  "))=="Новый дом","rename sanitizes current input");
         Check(PinEditName.Clean(PinEditName.Latest("Old",""))=="","clear a previously named pin");
-        Check(FishZoneMath.Species("Fish12")==12&&FishZoneMath.Species("Fish12(Clone)")==0&&FishZoneMath.Species("Fish01")==0,"exact fish prefab ids");
-        Check(FishZoneMath.Cell(-.1f)==-1&&FishZoneMath.Center(-1)==-2&&FishZoneMath.Center(0)==2,"negative grid coordinates");
-        var fishRules=new[]{new FishZoneRule(1,3,-3,-1.5f),new FishZoneRule(2,1,-5,-2)};
-        ulong fish1=FishZoneMath.Bit(1),fish2=FishZoneMath.Bit(2);
-        Check(FishZoneMath.Match(fishRules,1,-2)==(fish1|fish2),"overlapping fish habitats");
-        Check(FishZoneMath.Match(fishRules,2,-2)==fish1&&FishZoneMath.Match(fishRules,4,-2)==0,"biome filter");
-        Check(FishZoneMath.Match(fishRules,1,0)==0&&FishZoneMath.Match(fishRules,1,-6)==0,"land and depth rejected");
-        var fishSpans=FishZoneSpan.Merge(new[]{new FishZoneCell(2,1,fish1),new FishZoneCell(0,1,fish1),new FishZoneCell(1,1,fish2),new FishZoneCell(4,1,fish1),new FishZoneCell(1,2,fish1)});
-        Check(fishSpans.Count==3&&fishSpans[0].Start==0&&fishSpans[0].End==2&&fishSpans[1].Start==4,"runs preserve water gaps");
-        string fishDir=Path.Combine(Path.GetTempPath(),"nav-fish-tests-"+Guid.NewGuid());
-        try
-        {
-            var zones=new FishZoneStore(fishDir,m=>throw new Exception(m));
-            zones.Switch("world-a/player-a");Check(zones.Set(-1,0,fish1)&&!zones.Set(-1,0,fish1),"deduplicate grid cell");
-            Check(zones.Set(16,0,fish2)&&zones.Query(-2,-1,0,1).Single().Mask==fish1,"indexed region query");
-            Check(zones.Set(-1,0,fish1|fish2)&&zones.Count==2,"replace overlapping mask");
-            zones.Flush();zones.Switch("world-b/player-a");Check(zones.Count==0,"world isolation");
-            zones.Switch("world-a/player-b");Check(zones.Count==0,"character isolation");
-            zones.Switch("world-a/player-a");Check(zones.Query(-1,0,-1,0).Single().Mask==(fish1|fish2),"persist and reload");
-            Check(zones.Set(-1,0,0)&&zones.Count==1&&!zones.Query(-1,0,-1,0).Any(),"resurvey removes unsuitable cell");
-            zones.Switch(null);Check(!zones.Ready&&zones.Count==0,"disconnect releases cache");
-        }
-        finally{if(Directory.Exists(fishDir))Directory.Delete(fishDir,true);}
         var press=new MapSelectionPress();
         Check(!press.Blocks(0)&&!press.Captured,"ordinary clicks not consumed");
         press.Begin(10,20,"world-a");press.Update(14,22,"world-a",true);
@@ -257,16 +234,17 @@ static class Program
             LayerCatalog.TryMonsterKind("BonemawSerpent",out var bonemawKind)&&bonemawKind==LayerKind.MonsterBonemaw&&
             !LayerCatalog.TryMonsterKind("SerpentScale",out _)&&!LayerCatalog.TryMonsterKind("TrophyBonemawSerpent",out _)&&
             !LayerCatalog.TryKind("Serpent",out _)&&!LayerCatalog.TryFishKind("Serpent",out _),"only exact creature prefabs, never loot or fish");
-        Check(LiveSearchRange.FishRadius==200&&LiveSearchRange.MonsterDefault==500&&LiveSearchRange.MonsterRadius(2000)==1000&&LiveSearchRange.MonsterRadius(1)==100&&
-            LiveSearchRange.Contains(300,400,LiveSearchRange.MonsterDefault)&&!LiveSearchRange.Contains(300,400,LiveSearchRange.FishRadius)&&
-            !LiveSearchRange.Contains(301,400,LiveSearchRange.MonsterDefault),"larger independent horizontal radius only for monsters");
+        Check(LiveSearchRange.Radius==200&&LiveSearchRange.Contains(0,0)&&
+            LiveSearchRange.Contains(120,160)&&LiveSearchRange.Contains(-120,-160)&&
+            LiveSearchRange.Contains(200,0)&&!LiveSearchRange.Contains(200.01f,0)&&
+            !LiveSearchRange.Contains(121,160)&&!LiveSearchRange.Contains(300,400),"shared horizontal 200 m live creature radius, inclusive boundary");
         var monsterSnapshot=new LiveLayerSnapshot(LayerCatalog.IsMonster);
-        var monsterA=new ObservedPoint(LayerKind.MonsterSerpent,250,0,5001,400,400);
-        var monsterB=new ObservedPoint(LayerKind.MonsterBonemaw,300,0,5002,1100,1100);
+        var monsterA=new ObservedPoint(LayerKind.MonsterSerpent,150,0,5001,400,400);
+        var monsterB=new ObservedPoint(LayerKind.MonsterBonemaw,190,0,5002,1100,1100);
         monsterSnapshot.Replace(new[]{monsterA,monsterB,new ObservedPoint(LayerKind.FishPerch,1,1,5003)});
-        Check(monsterSnapshot.Count==2&&monsterSnapshot.Query(200,-1,500,1).Count()==2,"independent live source with coordinates outside fish radius");
-        monsterSnapshot.Replace(new[]{new ObservedPoint(LayerKind.MonsterSerpent,320,0,5001,251.5f,400)});
-        Check(monsterSnapshot.Resolve(monsterA)?.Health==251.5f&&monsterSnapshot.Resolve(monsterA)?.X==320&&monsterSnapshot.Resolve(monsterB)==null,"moving monster health and removal refresh by identity");
+        Check(monsterSnapshot.Count==2&&monsterSnapshot.Query(100,-1,200,1).Count()==2,"independent live monster snapshot within shared radius");
+        monsterSnapshot.Replace(new[]{new ObservedPoint(LayerKind.MonsterSerpent,170,0,5001,251.5f,400)});
+        Check(monsterSnapshot.Resolve(monsterA)?.Health==251.5f&&monsterSnapshot.Resolve(monsterA)?.X==170&&monsterSnapshot.Resolve(monsterB)==null,"moving monster health and removal refresh by identity");
         Check(MiniMapGrouping.Kind(LayerKind.MonsterSerpent)==MiniMapKind.Monster&&MiniMapGrouping.Kind(LayerKind.MonsterBonemaw)==MiniMapKind.Monster,"independent minimap monster color category");
         var liveMask=LayerCatalog.Bit(LayerKind.FishPerch)|LayerCatalog.Bit(LayerKind.FishPike)|LayerCatalog.Bit(LayerKind.FishPuffer);
         Check(liveMask.Low==(1UL<<63)&&liveMask.High==((1UL<<0)|(1UL<<10))&&
@@ -309,7 +287,7 @@ static class Program
             var fixedStore=new ObservedLayers(liveDir,m=>throw new Exception(m));
             fixedStore.Switch("fish-world");
             Check(!fixedStore.Observe(LayerKind.FishPerch,1,2)&&fixedStore.Count==0&&!fixedStore.Contains(liveA),"live points cannot enter resource storage");
-            Check(!fixedStore.Observe(LayerKind.MonsterSerpent,250,0)&&!fixedStore.Contains(monsterA)&&fixedStore.Count==0,"monsters never enter resource storage");
+            Check(!fixedStore.Observe(LayerKind.MonsterSerpent,150,0)&&!fixedStore.Contains(monsterA)&&fixedStore.Count==0,"monsters never enter resource storage");
             Check(fixedStore.Observe(LayerKind.Copper,1,2)&&fixedStore.Count==1,"ordinary resource persistence unchanged");
             fixedStore.Flush();fixedStore.Switch(null);fixedStore.Switch("fish-world");
             Check(fixedStore.Count==1&&fixedStore.Query(0,0,3,3).Single().Kind==LayerKind.Copper,"only static resources restored after reload");

@@ -26,9 +26,8 @@ namespace ValheimNavigation
     }
     internal static class LiveSearchRange
     {
-        internal const int FishRadius=200,MonsterMin=100,MonsterDefault=500,MonsterMax=1000;
-        internal static int MonsterRadius(int configured)=>Math.Max(MonsterMin,Math.Min(MonsterMax,configured));
-        internal static bool Contains(float dx,float dz,int radius)=>dx*dx+dz*dz<=radius*radius;
+        internal const int Radius=200;
+        internal static bool Contains(float dx,float dz)=>dx*dx+dz*dz<=Radius*Radius;
     }
     // One point per currently loaded native creature. Intentionally independent
     // of ObservedLayers, its spatial index and its persistent resource state.

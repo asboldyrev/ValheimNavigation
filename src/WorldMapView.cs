@@ -30,10 +30,8 @@ namespace ValheimNavigation
         private readonly MapLayersView layersView=new MapLayersView();
         private RectTransform layersPanel,layerCard,layerScrim;
         private readonly FarmSectorView farmSectorView=new FarmSectorView();
-        private TextMeshProUGUI farmSectorStatus,fishZoneStatus;
+        private TextMeshProUGUI farmSectorStatus;
         private bool farmSectorWarned;
-        private bool ShowFishControl=>!expandedLayerGroup.HasValue;
-        private bool ShowFishDetail=>ShowFishControl&&config.LayerFishZones.Value;
         private bool ShowFarmSectorControl=>!expandedLayerGroup.HasValue&&config.FarmSectors.Installed;
         private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked,layerCoordinates;
         private readonly Dictionary<int,TextMeshProUGUI> layerMemberLabels=new Dictionary<int,TextMeshProUGUI>();
@@ -70,7 +68,7 @@ namespace ValheimNavigation
         private string layersKey="";
         private int? expandedLayerGroup;
         private int layerPage;
-        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-4*30-6*PanelGap-(ShowFarmSectorControl?30+24+2*PanelGap:0)-(ShowFishControl?30+PanelGap:0)-(ShowFishDetail?30+24+2*PanelGap:0))/(30+PanelGap)),1,8);
+        private int LayerPageRows=>Mathf.Clamp(Mathf.FloorToInt((area.height-InfoHeight-3*Inset-hintsHeight-2*PanelPad-4*30-6*PanelGap-(ShowFarmSectorControl?30+24+2*PanelGap:0))/(30+PanelGap)),1,8);
         private void LayerPageReset(){layerPage=0;layersKey="";}
         private int[] LayerGroups()=>config.LayerGroupByBiome.Value?LayerCatalog.Biomes.Select(b=>(int)b).ToArray():LayerCatalog.Categories.Select(c=>(int)c).ToArray();
         private LayerKind[] LayerGroupKinds(int id)=>(config.LayerGroupByBiome.Value?
@@ -251,7 +249,7 @@ namespace ValheimNavigation
         private void BuildFrame()
         {
             CaptureEditorName();
-            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();farmSectorView.ForgetView();farmSectorStatus=fishZoneStatus=null;layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=layerCoordinates=null;layerDepletionButton=null;layerMemberLabels.Clear();layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();farmSectorView.ForgetView();farmSectorStatus=null;layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=layerCoordinates=null;layerDepletionButton=null;layerMemberLabels.Clear();layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -307,10 +305,10 @@ namespace ValheimNavigation
             try
             {
                 bool enabled=config.LayersEnabled.Value;
-                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+config.LayerGroupByBiome.Value+"|"+expandedLayerGroup+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value+"|"+config.LayerFishZones.Value+"|"+config.LayerFishSpecies.Value+"|"+config.FishZones.CatalogRevision+"|"+config.LiveFish.CatalogRevision;
+                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+config.LayerGroupByBiome.Value+"|"+expandedLayerGroup+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value+"|"+config.LiveFish.CatalogRevision;
                 if(layersKey!=key)
                 {
-                    layersKey=key;Remove(ref layersPanel);layersStatus=farmSectorStatus=fishZoneStatus=null;
+                    layersKey=key;Remove(ref layersPanel);layersStatus=farmSectorStatus=null;
                     U.ApplyAppearance(layersButton,layersOpen?ButtonAppearance.Selected:ButtonAppearance.Normal);
                     Ui.Set(layersButton.GetComponentInChildren<TextMeshProUGUI>(),(layersOpen?"− ":"+ ")+L("Map layers","Слои карты","Kartenebenen"));
                     U.ApplyAppearance(layersMaster,enabled?ButtonAppearance.Selected:ButtonAppearance.Normal);
@@ -325,8 +323,8 @@ namespace ValheimNavigation
                         layerPage=Mathf.Clamp(layerPage,0,pages-1);
                         int rows=Math.Min(pageSize,count-layerPage*pageSize);
                         int extra=1; // group header or grouping-mode switch
-                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+3+(ShowFarmSectorControl?1:0)+(ShowFishControl?1:0)+(ShowFishDetail?1:0))
-                            .Concat(Enumerable.Repeat(24f,1+(ShowFarmSectorControl?1:0)+(ShowFishDetail?1:0))).ToArray());
+                        float h=UiLayout.StackHeight(Enumerable.Repeat(30f,rows+extra+3+(ShowFarmSectorControl?1:0))
+                            .Concat(Enumerable.Repeat(24f,1+(ShowFarmSectorControl?1:0))).ToArray());
                         layersPanel=Panel("Observed layers controls",area.x+Inset,area.yMax-Inset-InfoHeight-PanelGap-h,InfoWidth,h);
                         if(expandedLayerGroup.HasValue)
                         {
@@ -355,22 +353,6 @@ namespace ValheimNavigation
                             Button(row,"+ "+LayerGroupName(cat)+" "+active+"/"+categoryKinds.Length,()=>{expandedLayerGroup=cat;LayerPageReset();});
                             }
                         }
-                        if(ShowFishControl)
-                        {
-                            Button(layersPanel,(config.LayerFishZones.Value?"✓ ":"○ ")+L("Fishing zones","Зоны рыбалки","Angelgebiete"),
-                                ()=>{config.LayerFishZones.Value=!config.LayerFishZones.Value;layersKey="";},config.LayerFishZones.Value).interactable=enabled;
-                            if(ShowFishDetail)
-                            {
-                                var fishRow=U.Row(layersPanel,"Fishing species",4);Ui.Size(fishRow,h:30,flexH:0);
-                                var prev=Button(fishRow,"‹",()=>{config.LayerFishSpecies.Value=config.FishZones.Next(config.LayerFishSpecies.Value,-1);layersKey="";});
-                                Ui.Size((RectTransform)prev.transform,w:30,flexW:0);prev.interactable=enabled&&config.FishZones.Ready;
-                                var name=U.Text(fishRow,config.FishZones.Name(config.LayerFishSpecies.Value),TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,false);
-                                Ui.Size(name.rectTransform,h:30);U.FitLabel(name);
-                                var next=Button(fishRow,"›",()=>{config.LayerFishSpecies.Value=config.FishZones.Next(config.LayerFishSpecies.Value,1);layersKey="";});
-                                Ui.Size((RectTransform)next.transform,w:30,flexW:0);next.interactable=enabled&&config.FishZones.Ready;
-                                fishZoneStatus=Text(layersPanel,"",TextRole.Caption,Tone.Muted,24);U.FitLabel(fishZoneStatus);
-                            }
-                        }
                         if(ShowFarmSectorControl)
                         {
                             Button(layersPanel,(config.LayerFarmSectors.Value?"✓ ":"○ ")+L("FarmChunk sectors","Сектора FarmChunk","FarmChunk-Sektoren"),
@@ -389,10 +371,6 @@ namespace ValheimNavigation
                         layersStatus=Text(layersPanel,"",TextRole.Caption,Tone.Muted,24);U.FitLabel(layersStatus);
                     }
                 }
-                if(fishZoneStatus!=null)
-                    Ui.Set(fishZoneStatus,!config.FishZones.Ready?L("Waiting for data","Ожидание данных","Warte auf Daten"):
-                        config.FishZones.Store.Count==0?L("Explore nearby water","Исследуйте водоём","Gewässer erkunden"):
-                        L("Potential habitats (teal)","Зоны обитания (бирюзовые)","Mögliche Habitate (türkis)"));
                 if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LiveFish.Snapshot,config.LiveMonsters.Snapshot,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value,config.LayerShowDepleted.Value);
                 else layersView.Hide();
                 if(layersStatus!=null)
