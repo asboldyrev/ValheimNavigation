@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3 — experimental
+
+- Enable Shift/Alt-click inspection of active fish and schools. Refresh member positions by runtime identity, remove missing fish, and close when none remain. Show suitable native bait with localized name and item icon; fall back to vanilla bait prefabs if the API is unavailable. Fish cards have no resource depletion controls; goals and manual pins capture the current position.
+
 ## 1.2.2 — experimental
 
 - Size large-map cluster frames to the complete count using TextMeshPro text metrics, with independent padded icon and number regions. Keep singleton markers and marker height unchanged. Cache measurement by count and marker scale; keep the full frame inside the map. Applies to resources and live fish.

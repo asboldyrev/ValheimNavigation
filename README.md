@@ -50,7 +50,7 @@ The optional minimap overlay (Settings → Observed map layers → Show selected
 
 ### Active fish (experimental)
 
-Enable individual species in **Map layers → Group by: Type → Fish** or use their natural biome groups. The Ocean group is available in the biome browser, and species with several natural spawn biomes appear once under Multiple biomes. The game spawn rules determine groups when available (vanilla fallback otherwise). The large map shows the species' item icon, with the number in a nearby school; the minimap shows blue fish markers using the regular clustering and legend. Only currently loaded fish within 200 m are sampled every 0.5 seconds; moving, caught or unloaded fish do not leave saved pins. The existing exploration and minimap switches apply. All species start disabled; the fishing-zone overlay may be switched off independently.
+Enable individual species in **Map layers → Group by: Type → Fish** or use their natural biome groups. The Ocean group is available in the biome browser, and species with several natural spawn biomes appear once under Multiple biomes. The game spawn rules determine groups when available (vanilla fallback otherwise). The large map shows the species' item icon, with the number in a nearby school; the minimap shows blue fish markers using the regular clustering and legend. Only currently loaded fish within 200 m are sampled every 0.5 seconds; moving, caught or unloaded fish do not leave saved pins. The existing exploration and minimap switches apply. All species start disabled; the fishing-zone overlay may be switched off independently. Shift+left click (Alt+left click for an overlapping resource) opens the live fish card, including a localized bait name and icon read from the native fish instance (vanilla fallback if the bait API is unavailable). The card follows the same fish by runtime identity, updates coordinates and distance, and drops caught or unloaded members. Goal and manually created pins capture its current location, not a moving target; no depletion controls or saved fish records.
 
 ### Fishing zones (experimental)
 
@@ -110,7 +110,7 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.2/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.3/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 

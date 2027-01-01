@@ -265,14 +265,25 @@ static class Program
         Check(LayerCatalog.InBiome(LayerBiome.Ocean,k=>k==LayerKind.FishPerch?LayerBiome.Ocean:LayerCatalog.Biome(k)).Contains(LayerKind.FishPerch)&&
             !LayerCatalog.InBiome(LayerBiome.Shared,k=>k==LayerKind.FishPerch?LayerBiome.Ocean:LayerCatalog.Biome(k)).Contains(LayerKind.FishPerch),"runtime habitat override moves the same filter");
         var liveSnapshot=new LiveFishSnapshot();
-        var liveA=new ObservedPoint(LayerKind.FishPerch,1,2);
-        var liveB=new ObservedPoint(LayerKind.FishPerch,1,2);
-        liveSnapshot.Replace(new[]{liveA,liveB,new ObservedPoint(LayerKind.Copper,1,2),new ObservedPoint(LayerKind.FishPike,float.NaN,2)});
+        var liveA=new ObservedPoint(LayerKind.FishPerch,1,2,101);
+        var liveB=new ObservedPoint(LayerKind.FishPerch,1,2,102);
+        liveSnapshot.Replace(new[]{liveA,liveB,new ObservedPoint(LayerKind.Copper,1,2),new ObservedPoint(LayerKind.FishPike,float.NaN,2,103)});
         Check(liveSnapshot.Count==2&&liveSnapshot.Query(0,0,3,3).Count()==2,"distinct fish at the same coordinate, invalid and static points excluded");
         int liveRev=liveSnapshot.Revision;
-        liveSnapshot.Replace(new[]{new ObservedPoint(LayerKind.FishPerch,20,20)});
+        liveSnapshot.Replace(new[]{new ObservedPoint(LayerKind.FishPerch,20,20,101)});
         Check(liveSnapshot.Revision>liveRev&&liveSnapshot.Count==1&&!liveSnapshot.Query(0,0,3,3).Any(),"moving and caught fish replace previous positions");
-        liveSnapshot.Clear();Check(liveSnapshot.Count==0,"live layer clears on unload or disable");
+        Check(liveSnapshot.Resolve(liveA)?.X==20&&liveSnapshot.Resolve(liveB)==null,"resolve by identity, not coincident coordinates");
+        var fishCardMembers=new[]{liveB,liveA};int fishCardSelected=1;
+        Check(LayerSelection.Refresh(ref fishCardMembers,ref fishCardSelected,liveSnapshot.Resolve)&&fishCardMembers.Length==1&&fishCardSelected==0&&fishCardMembers[0].X==20,"open card follows selected fish across movement and removal of another fish");
+        liveSnapshot.Replace(new[]{new ObservedPoint(LayerKind.FishPerch,30,31,101),new ObservedPoint(LayerKind.FishPike,1,2,104)});
+        Check(!LayerSelection.Refresh(ref fishCardMembers,ref fishCardSelected,liveSnapshot.Resolve)&&fishCardMembers[0].Z==31,"refresh same selected fish without rebuilding its card");
+        Check(liveSnapshot.Resolve(new ObservedPoint(LayerKind.FishPike,1,2,101))==null,"reject identity reused for another species");
+        liveSnapshot.Clear();Check(liveSnapshot.Count==0&&liveSnapshot.Resolve(liveA)==null,"live layer clears on unload or disable");
+        Check(LayerSelection.Refresh(ref fishCardMembers,ref fishCardSelected,liveSnapshot.Resolve)&&fishCardMembers.Length==0,"close card when its last fish disappears");
+        Check(LayerCatalog.FishKinds.All(k=>!string.IsNullOrEmpty(FishBaitCatalog.Prefab(k)))&&FishBaitCatalog.Prefab(LayerKind.Copper)==null,"fallback bait covers only all twelve fish");
+        Check(FishBaitCatalog.Prefab(LayerKind.FishPerch)=="FishingBait"&&FishBaitCatalog.Prefab(LayerKind.FishPike)=="FishingBait"&&
+            FishBaitCatalog.Prefab(LayerKind.FishTetra)=="FishingBaitCave"&&FishBaitCatalog.Prefab(LayerKind.FishTuna)=="FishingBaitOcean"&&
+            FishBaitCatalog.Prefab(LayerKind.FishPuffer)=="FishingBaitMistlands"&&FishBaitCatalog.Prefab(LayerKind.FishSalmon)=="FishingBaitDeepNorth","known vanilla bait variants");
         string liveDir=Path.Combine(Path.GetTempPath(),"nav-live-fish-tests-"+Guid.NewGuid());
         try
         {

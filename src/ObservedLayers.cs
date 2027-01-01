@@ -219,11 +219,12 @@ namespace ValheimNavigation
     {
         internal readonly LayerKind Kind;
         internal readonly float X,Z;
+        internal readonly int LiveId; // Runtime-only native instance identity; zero for fixed resources.
         internal ResourceState AutomaticState;
         internal bool ManualDepleted;
         internal long CheckedUtcTicks;
         internal ResourceState State=>ManualDepleted?ResourceState.Depleted:AutomaticState;
-        internal ObservedPoint(LayerKind kind,float x,float z){Kind=kind;X=x;Z=z;}
+        internal ObservedPoint(LayerKind kind,float x,float z,int liveId=0){Kind=kind;X=x;Z=z;LiveId=liveId;}
     }
     // Local spatial index; the 1m coordinate key also coalesces the intact
     // and fractured variants at the same position. No absence-based deletion.

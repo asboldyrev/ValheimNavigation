@@ -35,7 +35,8 @@ namespace ValheimNavigation
         private bool ShowFishControl=>!expandedLayerGroup.HasValue;
         private bool ShowFishDetail=>ShowFishControl&&config.LayerFishZones.Value;
         private bool ShowFarmSectorControl=>!expandedLayerGroup.HasValue&&config.FarmSectors.Installed;
-        private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked;
+        private TextMeshProUGUI layerDistance,layerCardStatus,layerAvailability,layerChecked,layerCoordinates;
+        private readonly Dictionary<int,TextMeshProUGUI> layerMemberLabels=new Dictionary<int,TextMeshProUGUI>();
         private Button layerDepletionButton;
         private ObservedPoint[] layerSelection,layerPress;
         private Minimap.PinData pinPress;
@@ -50,9 +51,17 @@ namespace ValheimNavigation
         private bool LayerPickKey=>ShiftPickKey||AltPickKey;
         private bool CanPickMap=>Active&&!editing&&toolMode==0&&!LayerCardOpen&&!measure.Active&&!goalView.BlocksClicks&&!OverControls();
         private bool CanPickLayer=>CanPickMap&&config.LayersEnabled.Value&&config.Layers.Ready;
-        private bool LayerPointAllowed(ObservedPoint p)=>config.LayersEnabled.Value&&config.Layers.Contains(p)&&
-            LayerCatalog.Enabled(config.LayerMask,p.Kind)&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)));
-        private bool LayerPointVisible(ObservedPoint p)=>LayerPointAllowed(p)&&ResourceAvailability.Visible(p,config.LayerShowDepleted.Value);
+        private ObservedPoint ResolveLayerPoint(ObservedPoint p)
+        {
+            if(p==null||!config.LayersEnabled.Value||!LayerCatalog.Enabled(config.LayerMask,p.Kind))return null;
+            if(LayerCatalog.IsFish(p.Kind))p=config.LiveFish.Snapshot.Resolve(p);
+            else if(!config.Layers.Contains(p))return null;
+            return p!=null&&(config.LayerAllObserved.Value||Exploration.Contains(LayerPoint(p)))?p:null;
+        }
+        private ObservedPoint ResolveVisibleLayerPoint(ObservedPoint p)
+        {
+            p=ResolveLayerPoint(p);return p!=null&&ResourceAvailability.Visible(p,config.LayerShowDepleted.Value)?p:null;
+        }
         private static Vector3 LayerPoint(ObservedPoint p)=>new Vector3(p.X,0,p.Z);
         private Button layersButton,layersMaster;
         private TextMeshProUGUI layersStatus;
@@ -241,7 +250,7 @@ namespace ValheimNavigation
         private void BuildFrame()
         {
             CaptureEditorName();
-            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();farmSectorView.ForgetView();farmSectorStatus=fishZoneStatus=null;layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=null;layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
+            Ui.Clear(canvas.Root);measure.ForgetView();goalView.ForgetView();layersView.ForgetView();farmSectorView.ForgetView();farmSectorStatus=fishZoneStatus=null;layersPanel=layerCard=layerScrim=null;layerDistance=layerCardStatus=layerAvailability=layerChecked=layerCoordinates=null;layerDepletionButton=null;layerMemberLabels.Clear();layerPress=null;layersKey="";goalUiKey="";blockers.Clear();filterButtons.Clear();
             coordinates=filters=controls=list=editor=scrim=selector=hints=scaleBar=toolDialog=toolResults=null;nameInput=toolInput=null;selectorKey="";
             Border();
             float w=InfoWidth;
@@ -434,15 +443,17 @@ namespace ValheimNavigation
         private void CloseLayerCard()
         {
             layerSelection=null;layerPress=null;pinPress=null;layerCardScope=null;selectionPress.Reset();
-            layerDistance=layerCardStatus=layerAvailability=layerChecked=null;Remove(ref layerCard);Remove(ref layerScrim);
+            layerDistance=layerCardStatus=layerAvailability=layerChecked=layerCoordinates=null;layerDepletionButton=null;layerMemberLabels.Clear();Remove(ref layerCard);Remove(ref layerScrim);
         }
         private void PollLayerCard(Vector3 player)
         {
             if(LayerCardOpen)
             {
-                if(layerCardScope!=GamePins.Scope()||layerSelection.Any(p=>!LayerPointAllowed(p)))
+                if(layerCardScope!=GamePins.Scope()||Input.GetKeyDown(KeyCode.Escape))
                 {CloseLayerCard();return;}
-                if(Input.GetKeyDown(KeyCode.Escape)){CloseLayerCard();return;}
+                bool removed=LayerSelection.Refresh(ref layerSelection,ref layerSelected,ResolveLayerPoint);
+                if(!LayerCardOpen){CloseLayerCard();return;}
+                if(removed){layerCardPage=layerSelected/LayerCardPageSize;BuildLayerCard();}
                 UpdateLayerCardDistance(player);return;
             }
             if(Input.GetMouseButtonDown(0))
@@ -455,7 +466,7 @@ namespace ValheimNavigation
                     if(ShiftPickKey&&!AltPickKey)pinPress=NativePinAtCursor();
                     if(pinPress==null&&CanPickLayer)
                     {
-                        var hit=layersView.Hit(Input.mousePosition,player).Where(LayerPointVisible).ToArray();
+                        var hit=layersView.Hit(Input.mousePosition,player).Select(ResolveVisibleLayerPoint).Where(p=>p!=null).ToArray();
                         if(hit.Length>0)layerPress=hit;
                     }
                     if(pinPress!=null||layerPress!=null)
@@ -477,7 +488,7 @@ namespace ValheimNavigation
                     return;
                 }
                 if(hit==null)return;
-                hit=hit.Where(LayerPointVisible).ToArray();
+                hit=hit.Select(ResolveVisibleLayerPoint).Where(p=>p!=null).ToArray();
                 if(hit.Length==0)return;
                 layerSelection=hit;layerSelected=layerCardPage=0;layerCardScope=GamePins.Scope();
                 BuildLayerCard();UpdateLayerCardDistance(player);
@@ -499,6 +510,9 @@ namespace ValheimNavigation
         {
             if(!LayerCardOpen||layerDistance==null)return;
             var p=layerSelection[layerSelected];
+            if(layerCoordinates!=null)Ui.Set(layerCoordinates,Pair(LayerPoint(p)));
+            foreach(var pair in layerMemberLabels)
+                Ui.Set(pair.Value,LayerMemberText(layerSelection[pair.Key],pair.Key==layerSelected));
             Ui.Set(layerDistance,L("Distance: ","Расстояние: ","Entfernung: ")+MapMeasureMath.Distance(
                 NavigationMath.Distance(p.X-player.x,p.Z-player.z),L("m","м","m"),L("km","км","km")));
             if(layerAvailability!=null)
@@ -519,8 +533,8 @@ namespace ValheimNavigation
         private void LayerAction(Action<ObservedPoint> action)
         {
             if(!Active||!LayerCardOpen||layerCardScope!=GamePins.Scope())return;
-            var p=layerSelection[layerSelected];
-            if(!LayerPointAllowed(p)){CloseLayerCard();return;}
+            var p=ResolveLayerPoint(layerSelection[layerSelected]);
+            if(p==null){CloseLayerCard();return;}
             try{action(p);}
             catch(Exception e)
             {
@@ -538,35 +552,67 @@ namespace ValheimNavigation
                 default:return Minimap.PinType.Icon3;
             }
         }
+        private static string LayerMemberText(ObservedPoint member,bool selected)
+            =>(selected?"✓ ":"")+(member.State==ResourceState.Depleted?"× ":member.State==ResourceState.Picked?"○ ":"")+MapLayersView.Name(member.Kind)+" · "+Pair(LayerPoint(member));
+        private static string BaitName(ItemDrop bait)
+        {
+            string name=bait.m_itemData?.m_shared?.m_name;
+            if(string.IsNullOrEmpty(name))return bait.gameObject.name;
+            return Localization.instance==null?name:Localization.instance.Localize(name);
+        }
+        private void BuildBaitRow(ObservedPoint p)
+        {
+            var baits=config.LiveFish.Baits(p);
+            var row=U.Row(layerCard,"Fish bait",4);Ui.Size(row,h:30,flexH:0);
+            if(baits.Length==1)
+            {
+                var icon=Ui.Node(row,"Bait icon");Ui.Size(icon,w:26,h:26,flexW:0,flexH:0);
+                var img=icon.gameObject.AddComponent<Image>();img.raycastTarget=false;img.preserveAspect=true;
+                img.sprite=baits[0].m_itemData?.GetIcon();img.enabled=img.sprite!=null;
+            }
+            var label=Text(row,L("Bait: ","Наживка: ","Köder: ")+(baits.Length>0?string.Join(", ",baits.Select(BaitName)):
+                L("Not specified","Не указана","Nicht angegeben")),TextRole.Body,Tone.Accent,30);U.FitLabel(label);
+        }
         private void BuildLayerCard()
         {
             if(!LayerCardOpen)return;
             Remove(ref layerCard);Remove(ref layerScrim);
+            layerDistance=layerCardStatus=layerAvailability=layerChecked=layerCoordinates=null;layerDepletionButton=null;layerMemberLabels.Clear();
+            var p=layerSelection[layerSelected];bool isFish=LayerCatalog.IsFish(p.Kind);
             layerScrim=Ui.Node(canvas.Root,"Layer card input blocker");Ui.Stretch(layerScrim);
             var overlay=layerScrim.gameObject.AddComponent<Image>();overlay.color=new Color(0,0,0,.14f);overlay.raycastTarget=true;
             bool multiple=layerSelection.Length>1;
             int pages=(layerSelection.Length+LayerCardPageSize-1)/LayerCardPageSize;
             layerCardPage=Mathf.Clamp(layerCardPage,0,pages-1);
             int start=layerCardPage*LayerCardPageSize,rows=Math.Min(LayerCardPageSize,layerSelection.Length-start);
-            var heights=new List<float>{28,24,28,24,24,24,24};
+            var heights=isFish?new List<float>{28,24,28,24,30,24,24}:new List<float>{28,24,28,24,24,24,24};
             if(multiple){for(int i=0;i<rows;i++)heights.Add(30);heights.Add(30);}
-            heights.AddRange(new[]{30f,30f,30f,30f});
+            heights.AddRange(isFish?new[]{30f,30f,30f}:new[]{30f,30f,30f,30f});
             float h=UiLayout.StackHeight(heights.ToArray()),w=Mathf.Min(440,area.width-24);
             layerCard=Panel("Observed object card",area.center.x-w/2,area.center.y-h/2,w,h);
-            var p=layerSelection[layerSelected];
             var header=U.Row(layerCard,"Layer object",6);Ui.Size(header,h:28,flexH:0);
             var icon=Ui.Node(header,"Resource icon");Ui.Size(icon,w:28,h:28,flexW:0,flexH:0);
             var image=icon.gameObject.AddComponent<Image>();image.raycastTarget=false;image.preserveAspect=true;
             image.sprite=MapLayersView.Icon(p.Kind,out bool item);image.enabled=image.sprite!=null;image.color=item?Color.white:MapLayersView.Tint(p.Kind);
             var title=Text(header,MapLayersView.Name(p.Kind),TextRole.Title,Tone.Accent,28);U.FitLabel(title);
-            Text(layerCard,L("Last known location","Последнее известное место","Zuletzt bekannter Ort"),TextRole.Caption,Tone.Muted,24);
+            Text(layerCard,isFish?L("Current fish position","Текущая позиция рыбы","Aktuelle Fischposition"):
+                L("Last known location","Последнее известное место","Zuletzt bekannter Ort"),TextRole.Caption,Tone.Muted,24);
             var coords=U.Row(layerCard,"Object coordinates",4);Ui.Size(coords,h:28,flexH:0);
-            var coordinate=Text(coords,Pair(LayerPoint(p)),TextRole.Data,Tone.Ink,28);U.FitLabel(coordinate);
+            layerCoordinates=Text(coords,Pair(LayerPoint(p)),TextRole.Data,Tone.Ink,28);U.FitLabel(layerCoordinates);
             U.CopyButton(coords,()=>LayerAction(point=>{GUIUtility.systemCopyBuffer=CopyPair(LayerPoint(point));Ui.Set(layerCardStatus,L("Coordinates copied","Координаты скопированы","Koordinaten kopiert"));}));
             layerDistance=Text(layerCard,"",TextRole.Data,Tone.Ink,24);
-            layerAvailability=Text(layerCard,AvailabilityText(p),TextRole.Caption,Tone.Ink,24);
-            layerChecked=Text(layerCard,"",TextRole.Caption,Tone.Muted,24);
+            if(isFish)
+            {
+                BuildBaitRow(p);
+                var note=Text(layerCard,L("Goal and pin use a fixed position","Цель и метка фиксируют позицию","Ziel und Markierung sind ortsfest"),TextRole.Caption,Tone.Muted,24);U.FitLabel(note);
+            }
+            else
+            {
+                layerAvailability=Text(layerCard,AvailabilityText(p),TextRole.Caption,Tone.Ink,24);
+                layerChecked=Text(layerCard,"",TextRole.Caption,Tone.Muted,24);
+            }
             layerCardStatus=Text(layerCard,multiple?L("Objects: ","Объектов: ","Objekte: ")+layerSelection.Length:
+                isFish?L("Live fish","Активная рыба","Lebender Fisch"):
                 L("Last known state, not live guarantee","Состояние на момент проверки","Zuletzt bekannter Zustand"),TextRole.Caption,Tone.Muted,24);
             if(multiple)
             {
@@ -574,7 +620,8 @@ namespace ValheimNavigation
                 {
                     int index=i;var member=layerSelection[i];
                     var row=U.Row(layerCard,"Group member",4);Ui.Size(row,h:30,flexH:0);
-                    var button=Button(row,(i==layerSelected?"✓ ":"")+(member.State==ResourceState.Depleted?"× ":member.State==ResourceState.Picked?"○ ":"")+MapLayersView.Name(member.Kind)+" · "+Pair(LayerPoint(member)),()=>{layerSelected=index;BuildLayerCard();},i==layerSelected);
+                    var button=Button(row,LayerMemberText(member,i==layerSelected),()=>{layerSelected=index;BuildLayerCard();},i==layerSelected);
+                    layerMemberLabels[i]=button.GetComponentInChildren<TextMeshProUGUI>();
                 }
                 var nav=U.Row(layerCard,"Group pages",4);Ui.Size(nav,h:30,flexH:0);
                 Button(nav,"‹",()=>{layerCardPage--;BuildLayerCard();}).interactable=layerCardPage>0;
@@ -590,7 +637,7 @@ namespace ValheimNavigation
                 var pos=LayerPoint(point);string name=MapLayersView.Name(point.Kind);var pinType=LayerPinType(point.Kind);
                 CloseLayerCard();OpenEditor(null,pos,name,pinType);
             })).interactable=MapBridge.CanEdit;
-            layerDepletionButton=Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
+            if(!isFish)layerDepletionButton=Button(layerCard,p.State==ResourceState.Depleted?L("Restore observation","Восстановить объект","Objekt wiederherstellen"):
                 L("Mark depleted","Пометить исчерпанным","Als erschöpft markieren"),()=>LayerAction(point=>{
                     if(point.State==ResourceState.Depleted)config.Layers.RestoreAvailability(point);
                     else config.Layers.SetManual(point,true);

@@ -22,6 +22,21 @@ namespace ValheimNavigation
         internal static ObservedPoint[] Snapshot(IEnumerable<LayerGroup> groups,float playerX,float playerZ)
             =>groups.SelectMany(g=>g.Members).Distinct().OrderBy(p=>DistanceSquared(p,playerX,playerZ))
                 .ThenBy(p=>p.Kind).ThenBy(p=>p.X).ThenBy(p=>p.Z).ToArray();
+        // Refresh moving members in their original order, drop missing ones and
+        // preserve the selected member by its original slot when possible.
+        internal static bool Refresh(ref ObservedPoint[] selection,ref int selected,Func<ObservedPoint,ObservedPoint> resolve)
+        {
+            int n=0,chosen=-1;
+            for(int i=0;i<selection.Length;i++)
+            {
+                var p=resolve(selection[i]);if(p==null)continue;
+                if(i==selected)chosen=n;
+                selection[n++]=p;
+            }
+            selected=chosen>=0?chosen:Math.Max(0,Math.Min(selected,n-1));
+            if(n==selection.Length)return false;
+            Array.Resize(ref selection,n);return true;
+        }
         private static double DistanceSquared(ObservedPoint p,float x,float z)
         {double dx=(double)p.X-x,dz=(double)p.Z-z;return dx*dx+dz*dz;}
     }

@@ -17,7 +17,7 @@ namespace ValheimNavigation
         private static LiveFishSource instance;
         private readonly HashSet<Fish> loaded=new HashSet<Fish>();
         private readonly Dictionary<LayerKind,LayerBiome> homes=new Dictionary<LayerKind,LayerBiome>();
-        private bool collecting,hooked,warned,habitatWarned;
+        private bool collecting,hooked,warned,habitatWarned,baitWarned;
         private string scope;
         private float nextSample,nextSeed,nextHabitat;
         private LayerFilterMask previousMask;
@@ -81,6 +81,33 @@ namespace ValheimNavigation
             }
             catch(Exception e){if(!habitatWarned){habitatWarned=true;warn("Fish habitat groups: using vanilla fallback for unavailable spawn rules. "+e.Message);}}
         }
+        // Observe native bait settings on the selected instance, not inferred habitat.
+        // ItemDrop includes the game's localized name and icon; no inventory changes.
+        internal ItemDrop[] Baits(ObservedPoint point)
+        {
+            if(point==null||!LayerCatalog.IsFish(point.Kind))return Array.Empty<ItemDrop>();
+            try
+            {
+                var fish=loaded.FirstOrDefault(f=>f!=null&&f.GetInstanceID()==point.LiveId);
+                if(fish!=null&&FishZoneSource.Read(fish,"m_baits") is System.Collections.IEnumerable entries)
+                {
+                    var result=new List<ItemDrop>();
+                    var seen=new HashSet<string>(StringComparer.Ordinal);
+                    foreach(var entry in entries)
+                    {
+                        if(FishZoneSource.Read(entry,"m_chance") is float chance&&chance<=0)continue;
+                        if(!(FishZoneSource.Read(entry,"m_bait") is ItemDrop bait)||bait==null||bait.m_itemData?.m_shared==null)continue;
+                        if(seen.Add(bait.m_itemData.m_shared.m_name))result.Add(bait);
+                    }
+                    return result.ToArray(); // authoritative even if no bait is accepted
+                }
+            }
+            catch(Exception e){if(!baitWarned){baitWarned=true;warn("Live fish bait settings unavailable; using vanilla fallback: "+e.Message);}}
+            var name=FishBaitCatalog.Prefab(point.Kind);
+            var prefab=name==null||ObjectDB.instance==null?null:ObjectDB.instance.GetItemPrefab(name);
+            var fallback=prefab==null?null:prefab.GetComponent<ItemDrop>();
+            return fallback==null?Array.Empty<ItemDrop>():new[]{fallback};
+        }
         private void Stop()
         {
             collecting=false;loaded.Clear();Snapshot.Clear();nextSeed=nextSample=0;
@@ -89,7 +116,7 @@ namespace ValheimNavigation
         {
             if(scope==next)return;
             Stop();scope=next;homes.Clear();nextHabitat=0;CatalogRevision++;
-            warned=habitatWarned=false;previousMask=default;
+            warned=habitatWarned=baitWarned=false;previousMask=default;
         }
         internal void Tick(Vector3 player,LayerFilterMask mask,bool enabled,bool display,bool allObserved)
         {
@@ -128,7 +155,7 @@ namespace ValheimNavigation
                     // Do not mix the surface with a dungeon at the same X/Z.
                     if((p.y>1000)!=interior||interior&&Mathf.Abs(p.y-player.y)>80||
                        dx*dx+dz*dz>Radius*Radius||(!allObserved&&!Exploration.Contains(p)))continue;
-                    points.Add(new ObservedPoint(kind,p.x,p.z));
+                    points.Add(new ObservedPoint(kind,p.x,p.z,fish.GetInstanceID()));
                 }
                 Snapshot.Replace(points);
             }
