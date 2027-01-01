@@ -66,3 +66,7 @@ Recorded at the author's request for later discussion. These are candidates, not
 - **Travel history:** optionally record a bounded local trail of the player's own travel, useful for sea voyages and exploration.
 - **Multi-waypoint routes:** create an ordered list of waypoints to visit, with progress and next-destination navigation.
 - **Independent layer-marker scales:** allow separate sizing of observed-layer markers on the world map and minimap.
+
+## Public release preparation — 1.2.5
+
+The author approved public release preparation using the existing experimental 1.2.5 runtime. Consolidate public documentation and packaging; no new gameplay features. The six additional ideas remain deferred. Global discovery of all portals, boats, ships and carts was considered and explicitly declined by the author because a complete dedicated-server view would require a server-side component. Keep Navigation client-only; do not implement a server mod for this feature. Thunderstore upload remains a separate manual step.

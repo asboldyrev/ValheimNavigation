@@ -1,36 +1,22 @@
 # Changelog
 
-## 1.2.5 — experimental
+## 1.2.5 — public update
 
-- Remove potential fishing zones, terrain surveying, zone cache access, map/minimap overlay, legend and controls. Keep native spawn biome metadata for live fish grouping and native bait inspection.
-- Use a single fixed 200 m horizontal detection range for live fish and both marine monsters. Remove the independent monster radius setting; retain filters, cards and passive loaded-entity sampling. Existing obsolete settings and zone-cache files are ignored.
+Includes the 1.2 development series. No new runtime changes relative to experimental 1.2.5.
 
-## 1.2.4 — experimental
+### Live fish and marine monsters
+- Track 12 live fish species, Serpent and Bonemaw on the world map and minimap. Individual types are opt-in and disabled by default.
+- Group fish by type or natural spawn biome (including Ocean and Multiple biomes); Serpent belongs to Ocean and Bonemaw to Ashlands. Read native fish biome rules when available, with a vanilla fallback.
+- Use fish item and monster trophy icons on the large map, and blue fish / red monster markers with the existing minimap clustering and color legend.
+- Open live inspection cards with Shift+left click (Alt+left click for overlapping native pins). Fish cards show suitable bait names and icons; monster cards show current health. Cards follow creature identity while it remains detected. Goals and created standard pins capture the current coordinates.
+- Share a fixed 200 m detection radius and refresh positions every 0.5 s while the layer is displayed. Observe only already-loaded objects; respect existing exploration and layer filters. Caught, dead, unloaded, out-of-range or unchecked creatures leave the live overlay, without persistent resource records.
+- Removed the experimental fishing-zone survey and independent monster detection-radius setting. Old zone caches and obsolete settings are ignored.
 
-- Add opt-in active Serpent and Bonemaw layers under Monsters or Ocean/Ashlands respectively; use trophy icons on the large map, red minimap markers and a live health card.
-- Independent monster search range (500 m default, 100–1000 m); keep fish at 200 m. Sample only the game's existing Character registry at 0.5 s while the layer is displayed. Preserve exploration filters, no world simulation changes, saved records, forced sector loads or server RPCs.
+### Map improvements
+- Expand large-map cluster frames to fit the full count using text metrics, without changing marker height or reducing the font size.
+- Preserve existing resource IDs, filters, saved observations and native map pins; expand internal layer masks to accommodate the new types.
 
-## 1.2.3 — experimental
-
-- Enable Shift/Alt-click inspection of active fish and schools. Refresh member positions by runtime identity, remove missing fish, and close when none remain. Show suitable native bait with localized name and item icon; fall back to vanilla bait prefabs if the API is unavailable. Fish cards have no resource depletion controls; goals and manual pins capture the current position.
-
-## 1.2.2 — experimental
-
-- Size large-map cluster frames to the complete count using TextMeshPro text metrics, with independent padded icon and number regions. Keep singleton markers and marker height unchanged. Cache measurement by count and marker scale; keep the full frame inside the map. Applies to resources and live fish.
-
-## 1.2.1 — experimental
-
-- Add 12 opt-in live fish layers, with individual species switches under Fish or their natural biome; species from multiple biomes appear once in the shared group. Add an Ocean group.
-- Read enabled native spawn biome masks for grouping when available; use the known vanilla habitats as fallback, including Tetra in mountain caves.
-- Observe nearby loaded fish only, refreshing positions every half-second; show species icons and school counts on the large map, blue markers on the minimap. No native pins or persistent fish positions.
-- Expand the layer mask to two 64-bit words; preserve existing resource IDs, settings and fog rules. The optional fishing-zone survey remains separate.
-
-## 1.2.0 — experimental
-
-- Add opt-in potential fishing habitats on the large map and minimap. Choose all surface fish or a specific species from the layer browser.
-- Read enabled native fish spawn biome/altitude rules. Survey nearby explored, loaded terrain in 4 m cells; preserve positive observations per world/character and resample when returning.
-- Draw passive teal areas and a minimap legend entry. No live fish radar, spawn changes, native pins or server dependency.
-- The first version does not predict actual spawn events, check temporary spawn blockers or survey cave ponds. Previously explored water needs to be visited after enabling the survey. Runtime verification required.
+Client-side only; dependency versions and existing resource save formats are unchanged. No server mod, extra network requests, forced chunk loads, world mutation or spawn changes. The final package uses the same runtime source as the experimental 1.2.5 build.
 
 ## 1.1.5 — public bugfix
 

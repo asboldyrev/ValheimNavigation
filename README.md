@@ -1,6 +1,6 @@
 # ValheimNavigation
 
-A client-side navigation toolkit for Valheim: a configurable compass, enhanced world map, pin management, and optional resource layers on the world map and minimap. Built on ValheimModCore.
+A client-side navigation toolkit for Valheim: a configurable compass, enhanced world map, pin management, and optional resource, live fish and marine monster layers on the world map and minimap. Built on ValheimModCore.
 
 ## Features
 
@@ -38,7 +38,7 @@ Jump to X/Z coordinates, measure straight-line distances with a map ruler, or ch
 
 ### Optional resource layers
 
-61 types across ores, special resources, plants, dungeons, settlements, spawners, landmarks and storage. Choose grouping by biome or by type. The global Storage group contains mountain seed-source chests, northern seed barrels, other fixed loot chests and barrels, loot crates and ancient pots. Individual storage types have independent visibility switches. New types start hidden. Player-built storage, mobile cargo and buried chests are excluded. Mountain chest and northern granary markers indicate potential seed sources, not verified contents; contents of chests and barrels are not inspected. Confirmed destruction can mark loot crates and ancient pots depleted. As with other layers, dungeon interiors above the map are not recorded. Wild hives are distinct from built hives. Poteitr crop markers identify grown plants, not wild seed sources. Individual filters, native icons, configurable grouping and object cards. Resource collection is off by default and explored-only by default when enabled.
+61 types across ores, special resources, plants, dungeons, settlements, spawners, landmarks and storage. Choose grouping by biome or by type. The global Storage group contains mountain seed-source chests, northern seed barrels, other fixed loot chests and barrels, loot crates and ancient pots. Individual storage types have independent visibility switches. New types start hidden. Player-built storage, mobile cargo and buried chests are excluded. Mountain chest and northern granary markers indicate potential seed sources, not verified contents; contents of chests and barrels are not inspected. Confirmed destruction can mark loot crates and ancient pots depleted. As with other layers, dungeon interiors above the map are not recorded. Wild hives are distinct from built hives. Poteitr crop markers identify grown plants, not wild seed sources. Individual filters, native icons, configurable grouping and object cards. Cluster frames expand to fit the complete count, including large groups. Resource collection is off by default and explored-only by default when enabled.
 
 ![Observed resources and category filters](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/06-map-layers.webp)
 
@@ -48,9 +48,9 @@ The optional minimap overlay (Settings → Observed map layers → Show selected
 
 ![Minimap with resource markers and six-color legend](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/15-minimap-resource-markers.webp)
 
-### Active fish (experimental)
+### Active fish
 
-Enable individual species in **Map layers → Group by: Type → Fish** or use their natural biome groups. The Ocean group is available in the biome browser, and species with several natural spawn biomes appear once under Multiple biomes. The game spawn rules determine groups when available (vanilla fallback otherwise). The large map shows the species' item icon, with the number in a nearby school; the minimap shows blue fish markers using the regular clustering and legend. Only currently loaded fish within 200 m are sampled every 0.5 seconds; moving, caught or unloaded fish do not leave saved pins. The existing exploration and minimap switches apply. All species start disabled. Shift+left click (Alt+left click for an overlapping resource) opens the live fish card, including a localized bait name and icon read from the native fish instance (vanilla fallback if the bait API is unavailable). The card follows the same fish by runtime identity, updates coordinates and distance, and drops caught or unloaded members. Goal and manually created pins capture its current location, not a moving target; no depletion controls or saved fish records.
+Enable any of the 12 fish species in **Map layers → Group by: Type → Fish** or use their natural biome groups. The Ocean group is available in the biome browser, and species with several natural spawn biomes appear once under Multiple biomes. The game spawn rules determine groups when available (vanilla fallback otherwise). The large map shows the species' item icon, with the number in a nearby school; the minimap shows blue fish markers using the regular clustering and legend. Only currently loaded fish within 200 m are sampled every 0.5 seconds; moving, caught or unloaded fish do not leave saved pins. The existing exploration and minimap switches apply. All species start disabled. Shift+left click (Alt+left click for an overlapping resource) opens the live fish card, including a localized bait name and icon read from the native fish instance (vanilla fallback if the bait API is unavailable). The card follows the same fish by runtime identity, updates coordinates and distance, and drops caught or unloaded members. Goal and manually created pins capture its current location, not a moving target; no depletion controls or saved fish records.
 
 ### Active marine monsters
 
@@ -86,14 +86,15 @@ Client-side only: no Navigation server installation is required. FarmChunkClient
 
 ## Quick start
 
-Open Escape → Mod settings → ValheimNavigation. Settings are organized into Compass, Compass targets, World map, Observed map layers and Hotkeys. Existing config keys and stored observations are retained when upgrading.
+Open Escape → Mod settings → ValheimNavigation. Settings are organized into Compass, Compass targets, World map, Observed map layers and Hotkeys. Existing resource filter settings and stored observations are retained when upgrading. The temporary fishing-zone and independent monster-range settings from experimental 1.2.x builds are ignored.
 
 - Open the large map and expand the pin list to select compass targets.
 - Double-click empty terrain to create a standard pin in the enhanced editor.
 - Copy coordinates with the copy controls or Ctrl+C over the map; use X/Z to jump to coordinates.
 - Use the ruler to measure straight-line distance; use the goal control to choose a temporary destination.
 - Enable Map layers in the map information panel, then select the object types to display. Use Shift+left click (also Alt+left click) on a resource marker to inspect actual group members, copy coordinates, center, set a goal or create a pin. Shift+left click on a visible saved native pin opens the same edit/info dialog as the pin list; ordinary left clicks still cross pins out. Alt+left click selects resources underneath overlapping native pins.
-- To display the selected resources on the minimap, enable **Show selected resources on minimap** in Observed map layers. The color legend can be hidden separately with **Show minimap marker legend**.
+- Enable individual fish species or the two marine monsters in the type or biome browser. Use Shift+left click on their markers to inspect bait or current health; use Alt+left click if a normal map pin overlaps.
+- To display the selected layers on the minimap, enable **Show selected resources on minimap** in Observed map layers. The color legend can be hidden separately with **Show minimap marker legend**.
 - Enable FarmChunk sectors in the layer browser if FarmChunkClient is installed. If its map pins are disabled, open its F2 statistics panel to obtain data.
 
 The three configurable hotkeys (toggle compass, track pin under cursor, clear temporary goal) are unassigned by default.
@@ -101,6 +102,8 @@ The three configurable hotkeys (toggle compass, track pin under cursor, clear te
 ## Data and limitations
 
 Resource collection is **off by default**. When enabled, it observes nearby loaded objects (100 m horizontal radius, roughly ten-second scan cycle). Explored-only mode is the default; explicitly enabling all observed objects can show nearby loaded objects behind fog. This is not a seed-based map generator or a line-of-sight detector.
+
+Live fish and marine monsters use a separate, temporary snapshot of currently loaded creatures within 200 m. Positions refresh every 0.5 seconds while displayed; leaving range, catching/killing a creature or unloading it removes its marker. No spawn prediction, fishing-zone survey, forced sector loading, or global server-side tracking.
 
 Resource positions and availability are last-known observations, not a guarantee of remaining quantities. Some prefab variants or locations may not be detected; underground dungeon interiors are excluded from surface observations. Objects harvested while disconnected may remain stale. Skull/ancient-root quantities are not inferred. Manual exhausted marks can be reversed. Farm sectors require fresh authorized statistics from FarmChunkClient; Navigation sends no extra requests.
 
@@ -110,13 +113,15 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.5/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation/tree/release/1.2.5) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/release/1.2.5/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 
 ## Русский
 
-ValheimNavigation — клиентский мод для навигации: компас, улучшенная карта, координаты, поиск и редактор меток, линейка, временные цели и дополнительные слои ресурсов на большой карте и миникарте. Установка на сервер не требуется. Необходим ValheimModCore 0.2.1.
+ValheimNavigation — клиентский мод для навигации: компас, улучшенная карта, координаты, поиск и редактор меток, линейка, временные цели и дополнительные слои ресурсов, живых рыб и морских монстров на большой карте и миникарте. Установка на сервер не требуется. Необходим ValheimModCore 0.2.1.
 
 Настройки: Esc → Настройки модов → ValheimNavigation. Слои выключены по умолчанию. Включай нужные ресурсы в панели карты: доступны группы по биомам или типам. Shift+ЛКМ открывает редактор обычной метки или карточку ресурса; Alt+ЛКМ выбирает ресурс даже при пересечении с обычной меткой. В разделе «Слои карты» можно отдельно включить маркеры на миникарте и скрыть легенду цветов. Состояние ресурса отражает последнюю проверку, а не гарантированное наличие. FarmChunkClient поддерживается опционально. Генерации по сиду нет.
 
+
+В версии 1.2.5 добавлены 12 видов живой рыбы, змей и костегрыз. Выбирай отдельные виды в категориях «Рыбы» и «Монстры» или в соответствующих биомах, включая океан. На миникарте рыбы отмечены синим, монстры — красным. Shift+ЛКМ по метке показывает подходящую наживку для рыбы или текущее здоровье монстра. Единый радиус обнаружения — 200 м, обновление каждые 0,5 с; отображаются только загруженные игрой существа с учётом фильтра тумана войны. Новые виды выключены по умолчанию. Мод не загружает дополнительные чанки и не меняет спавн. Исправлен выход больших чисел за рамки кластеров на большой карте.

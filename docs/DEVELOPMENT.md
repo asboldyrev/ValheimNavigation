@@ -120,3 +120,7 @@ Runtime checklist: test Fish group switches and count, confirm the same selectio
 ## 1.2.5 — shared live detection radius
 
 Remove all fishing-zone survey, rendering, storage and UI code. Keep only the native spawn metadata and bait reflection helpers in LiveFishSource. LiveSearchRange owns the fixed 200 m horizontal predicate used by both live sources; no independent radius configuration or forced sector loads. Existing zone caches are not accessed or deleted. Runtime checklist: with a previously enabled zone overlay, confirm no zones or controls remain on either map or in Core settings; verify live fish grouping, bait cards, monster HP cards, colors and fog filters; observe both creature types entering/leaving the common range, and confirm the FarmChunk controls still fit.
+
+## 1.2.5 — public release preparation
+
+Package the experimental 1.2.5 runtime unchanged. Consolidate release notes and public English/Russian documentation, point the manifest and roadmap at release/1.2.5, retain BepInExPack and ValheimModCore dependency versions, and run the existing automated tests/build/package workflow. Public release preparation was approved by the author; CI does not replace in-game or cross-PC tests. No server component or global object tracking.
