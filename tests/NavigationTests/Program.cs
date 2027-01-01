@@ -200,25 +200,25 @@ static class Program
         }
         finally{if(Directory.Exists(layerDir))Directory.Delete(layerDir,true);}
         Check(LayerCatalog.TryKind("giant_brain_frac(Clone)",out var brainKind)&&brainKind==LayerKind.Skull,"brain fallback");
-        // A complete count should fit beside the icon at every supported scale.
-        foreach(float scale in new[]{.75f,1f,1.5f})
+        // A complete count should fit beside the icon at every supported markerScale.
+        foreach(float markerScale in new[]{.75f,1f,1.5f})
         {
-            var single=LayerMarkerLayout.Create(1,scale,0);
-            Check(single.Width==24*scale&&single.IconX==0,"single marker stays compact");
+            var single=LayerMarkerLayout.Create(1,markerScale,0);
+            Check(single.Width==24*markerScale&&single.IconX==0,"single marker stays compact");
             float lastWidth=single.Width;
             foreach(int count in new[]{9,13,249,9999,100000,int.MaxValue})
             {
-                float measured=count.ToString().Length*10.5f*scale;
-                var layout=LayerMarkerLayout.Create(count,scale,measured);
-                Check(layout.Width>lastWidth&&layout.Height==24*scale,"grow the cluster width, not height");
-                Check(layout.LabelWidth>=measured+3.99f*scale,"full count with inner padding");
+                float measured=count.ToString().Length*10.5f*markerScale;
+                var layout=LayerMarkerLayout.Create(count,markerScale,measured);
+                Check(layout.Width>lastWidth&&layout.Height==24*markerScale,"grow the cluster width, not height");
+                Check(layout.LabelWidth>=measured+3.99f*markerScale,"full count with inner padding");
                 Check(layout.IconX+layout.IconWidth/2<layout.LabelX-layout.LabelWidth/2,"icon and count never overlap");
-                Check(layout.LabelX+layout.LabelWidth/2<=layout.Width/2-1.99f*scale,"count stays within the frame");
+                Check(layout.LabelX+layout.LabelWidth/2<=layout.Width/2-1.99f*markerScale,"count stays within the frame");
                 Check(layout.FitsHorizontally(1000,0,2000)&&!layout.FitsHorizontally(1,0,2000),"wide marker respects map edges");
                 lastWidth=layout.Width;
             }
-            var fallback=LayerMarkerLayout.Create(249,scale,float.NaN);
-            Check(fallback.LabelWidth>=27*scale,"missing font measurement still reserves room for every digit");
+            var fallback=LayerMarkerLayout.Create(249,markerScale,float.NaN);
+            Check(fallback.LabelWidth>=27*markerScale,"missing font measurement still reserves room for every digit");
         }
         var grouped=LayerGrouping.Build(new[]{
             new LayerCandidate(new ObservedPoint(LayerKind.Copper,0,0),47,0),
