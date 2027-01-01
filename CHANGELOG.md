@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 — experimental
+
+- Add 12 opt-in live fish layers, with individual species switches under Fish or their natural biome; species from multiple biomes appear once in the shared group. Add an Ocean group.
+- Read enabled native spawn biome masks for grouping when available; use the known vanilla habitats as fallback, including Tetra in mountain caves.
+- Observe nearby loaded fish only, refreshing positions every half-second; show species icons and school counts on the large map, blue markers on the minimap. No native pins or persistent fish positions.
+- Expand the layer mask to two 64-bit words; preserve existing resource IDs, settings and fog rules. The optional fishing-zone survey remains separate.
+
 ## 1.2.0 — experimental
 
 - Add opt-in potential fishing habitats on the large map and minimap. Choose all surface fish or a specific species from the layer browser.

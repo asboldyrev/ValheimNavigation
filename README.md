@@ -48,6 +48,10 @@ The optional minimap overlay (Settings → Observed map layers → Show selected
 
 ![Minimap with resource markers and six-color legend](https://raw.githubusercontent.com/asboldyrev/ValheimNavigation/release/1.1.4/docs/screenshots/15-minimap-resource-markers.webp)
 
+### Active fish (experimental)
+
+Enable individual species in **Map layers → Group by: Type → Fish** or use their natural biome groups. The Ocean group is available in the biome browser, and species with several natural spawn biomes appear once under Multiple biomes. The game spawn rules determine groups when available (vanilla fallback otherwise). The large map shows the species' item icon, with the number in a nearby school; the minimap shows blue fish markers using the regular clustering and legend. Only currently loaded fish within 200 m are sampled every 0.5 seconds; moving, caught or unloaded fish do not leave saved pins. The existing exploration and minimap switches apply. All species start disabled; the fishing-zone overlay may be switched off independently.
+
 ### Fishing zones (experimental)
 
 Enable Map layers, then **Fishing zones**; select all fish or cycle through the surface species with the arrows. Translucent teal areas show surveyed locations with suitable biome and depth. The layer follows the existing minimap switch and legend. Only explored, loaded terrain within 100 m of the player is surveyed, in 4 m cells; revisit water to discover or refresh its zones. The cache is local to the world and character. These are potential habitats, not actual fish, fixed spawners or guaranteed catches; temporary spawn blockers and cave ponds are not modeled.
@@ -106,7 +110,7 @@ The enhanced map can be disabled to restore the vanilla interface. Mouse and key
 
 ## Source and feedback
 
-[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.0/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
+[Source code](https://github.com/asboldyrev/ValheimNavigation) · [Roadmap](https://github.com/asboldyrev/ValheimNavigation/blob/experimental/1.2.1/docs/ROADMAP.md) · [Issues](https://github.com/asboldyrev/ValheimNavigation/issues)
 
 MIT license. Original implementation; game sprites are referenced at runtime. English, Russian and German UI. Screenshots show actual gameplay. The minimap screenshot is from the tested 1.1.4 build; earlier screenshots illustrate the 1.0.0 interface.
 

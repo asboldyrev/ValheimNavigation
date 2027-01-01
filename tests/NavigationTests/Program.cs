@@ -222,12 +222,52 @@ static class Program
         }
         finally{if(Directory.Exists(skullDir))Directory.Delete(skullDir,true);}
         Check((int)LayerKind.Copper==0&&(int)LayerKind.Root==1&&(int)LayerKind.Skull==2,"stable original layer IDs");
-        Check((int)LayerKind.Fortress==26&&(int)LayerKind.OatGranary==53&&(int)LayerKind.WildBeehive==56&&LayerCatalog.Kinds.Length==61&&LayerCatalog.Definitions.Length<=64,"append-only IDs and 64-bit mask capacity");
+        Check((int)LayerKind.Fortress==26&&(int)LayerKind.OatGranary==53&&(int)LayerKind.WildBeehive==56&&LayerCatalog.Kinds.Length==73&&LayerCatalog.Definitions.Length<=128,"append-only IDs and dual-word mask capacity");
         Check(LayerCatalog.Definitions.Select(d=>(int)d.Kind).SequenceEqual(Enumerable.Range(0,LayerCatalog.Definitions.Length)),"catalog indices match persisted IDs");
-        ulong layerMask=LayerCatalog.Bit(LayerKind.Copper)|LayerCatalog.Bit(LayerKind.Flametal)|LayerCatalog.Bit(LayerKind.Lingonberry)|LayerCatalog.Bit(LayerKind.Poteitr);
+        LayerFilterMask layerMask=LayerCatalog.Bit(LayerKind.Copper)|LayerCatalog.Bit(LayerKind.Flametal)|LayerCatalog.Bit(LayerKind.Lingonberry)|LayerCatalog.Bit(LayerKind.Poteitr);
         Check(LayerCatalog.Enabled(layerMask,LayerKind.Copper)&&LayerCatalog.Enabled(layerMask,LayerKind.Flametal)&&
             LayerCatalog.Enabled(layerMask,LayerKind.Lingonberry)&&LayerCatalog.Enabled(layerMask,LayerKind.Poteitr),"high and low bits independent");
         Check(!LayerCatalog.Enabled(layerMask,LayerKind.Proustite)&&!LayerCatalog.Enabled(layerMask,LayerKind.Silver)&&!LayerCatalog.Enabled(layerMask,(LayerKind)64),"no wrapped mask bits");
+        Check(LayerCatalog.FishKinds.Length==12&&LayerCatalog.InCategory(LayerCategory.Fish).SequenceEqual(LayerCatalog.FishKinds),"one live fish category");
+        var liveMask=LayerCatalog.Bit(LayerKind.FishPerch)|LayerCatalog.Bit(LayerKind.FishPike)|LayerCatalog.Bit(LayerKind.FishPuffer);
+        Check(liveMask.Low==(1UL<<63)&&liveMask.High==((1UL<<0)|(1UL<<10))&&
+            LayerCatalog.Enabled(liveMask,LayerKind.FishPerch)&&LayerCatalog.Enabled(liveMask,LayerKind.FishPike)&&LayerCatalog.Enabled(liveMask,LayerKind.FishPuffer)&&
+            !LayerCatalog.Enabled(liveMask,LayerKind.Copper)&&!LayerCatalog.Enabled(liveMask,LayerKind.FishTuna),"fish bits straddle word boundary without changing old resources");
+        Check((LayerCatalog.StaticMask&LayerCatalog.FishMask).IsEmpty&&LayerCatalog.FishKinds.All(k=>!LayerCatalog.DefaultVisible(k)&&!LayerCatalog.Persisted(k)),"fish opt in, not persistent");
+        Check(LayerCatalog.TryFishKind("Fish4_cave(Clone)",out var tetra)&&tetra==LayerKind.FishTetra&&
+            LayerCatalog.TryFishKind("Fish12",out var puffer)&&puffer==LayerKind.FishPuffer&&!LayerCatalog.TryFishKind("FishRaw",out _)&&
+            !LayerCatalog.TryKind("Fish4_cave",out _)&&!LayerCatalog.TryKind("Fish1(Clone)",out _),"exact live-fish prefab whitelist disjoint from resource scanner");
+        Check(LayerCatalog.Biome(LayerKind.FishPerch)==LayerBiome.Shared&&LayerCatalog.Biome(LayerKind.FishPike)==LayerBiome.Shared&&
+            LayerCatalog.Biome(LayerKind.FishPuffer)==LayerBiome.Shared&&LayerCatalog.Biome(LayerKind.FishTuna)==LayerBiome.Ocean&&
+            LayerCatalog.Biome(LayerKind.FishTetra)==LayerBiome.Mountains&&LayerCatalog.Biome(LayerKind.FishSalmon)==LayerBiome.DeepNorth,"vanilla habitat fallback");
+        Check(LayerCatalog.FishHome(new[]{LayerBiome.Ocean,LayerBiome.Ocean})==LayerBiome.Ocean&&
+            LayerCatalog.FishHome(new[]{LayerBiome.Mistlands,LayerBiome.Ocean})==LayerBiome.Shared,"union of natural biomes, one shared filter for multi-biome species");
+        Check(LayerCatalog.InBiome(LayerBiome.Ocean,k=>k==LayerKind.FishPerch?LayerBiome.Ocean:LayerCatalog.Biome(k)).Contains(LayerKind.FishPerch)&&
+            !LayerCatalog.InBiome(LayerBiome.Shared,k=>k==LayerKind.FishPerch?LayerBiome.Ocean:LayerCatalog.Biome(k)).Contains(LayerKind.FishPerch),"runtime habitat override moves the same filter");
+        var liveSnapshot=new LiveFishSnapshot();
+        var liveA=new ObservedPoint(LayerKind.FishPerch,1,2);
+        var liveB=new ObservedPoint(LayerKind.FishPerch,1,2);
+        liveSnapshot.Replace(new[]{liveA,liveB,new ObservedPoint(LayerKind.Copper,1,2),new ObservedPoint(LayerKind.FishPike,float.NaN,2)});
+        Check(liveSnapshot.Count==2&&liveSnapshot.Query(0,0,3,3).Count()==2,"distinct fish at the same coordinate, invalid and static points excluded");
+        int liveRev=liveSnapshot.Revision;
+        liveSnapshot.Replace(new[]{new ObservedPoint(LayerKind.FishPerch,20,20)});
+        Check(liveSnapshot.Revision>liveRev&&liveSnapshot.Count==1&&!liveSnapshot.Query(0,0,3,3).Any(),"moving and caught fish replace previous positions");
+        liveSnapshot.Clear();Check(liveSnapshot.Count==0,"live layer clears on unload or disable");
+        string liveDir=Path.Combine(Path.GetTempPath(),"nav-live-fish-tests-"+Guid.NewGuid());
+        try
+        {
+            var fixedStore=new ObservedLayers(liveDir,m=>throw new Exception(m));
+            fixedStore.Switch("fish-world");
+            Check(!fixedStore.Observe(LayerKind.FishPerch,1,2)&&fixedStore.Count==0&&!fixedStore.Contains(liveA),"live points cannot enter resource storage");
+            Check(fixedStore.Observe(LayerKind.Copper,1,2)&&fixedStore.Count==1,"ordinary resource persistence unchanged");
+            fixedStore.Flush();fixedStore.Switch(null);fixedStore.Switch("fish-world");
+            Check(fixedStore.Count==1&&fixedStore.Query(0,0,3,3).Single().Kind==LayerKind.Copper,"only static resources restored after reload");
+        }
+        finally{if(Directory.Exists(liveDir))Directory.Delete(liveDir,true);}
+        Check(MiniMapGrouping.Kind(LayerKind.FishPuffer)==MiniMapKind.Fish&&
+            MiniMapGrouping.Includes(liveA,liveMask,false),"blue fish category and matching minimap filter");
+        var school=LayerGrouping.Build(new[]{new LayerCandidate(liveA,0,0),new LayerCandidate(liveB,1,1)});
+        Check(school.Single().Count==2,"school count on large map");
         Check(LayerCatalog.Biomes.SelectMany(LayerCatalog.InBiome).OrderBy(k=>k).SequenceEqual(LayerCatalog.Kinds),"biome groups cover every layer once");
         Check(LayerCatalog.InBiome(LayerBiome.Ashlands).First()==LayerKind.Fiddlehead&&LayerCatalog.InBiome(LayerBiome.DeepNorth).First()==LayerKind.Lingonberry,"plants first in late biomes");
         Check(LayerCatalog.TryKind("Pickable_Fiddlehead(Clone)",out var fern)&&fern==LayerKind.Fiddlehead&&
@@ -263,7 +303,7 @@ static class Program
         Check(new[]{"dvergrprops_crate","dvergrprops_crate_ashlands","dvergrprops_crate_long"}.All(p=>LayerCatalog.TryKind(p,out var k)&&k==LayerKind.LootCrate),"world crate whitelist");
         Check(new[]{"ashland_pot1_green","ashland_pot1_red","ashland_pot2_green","ashland_pot2_red","ashland_pot3_green","ashland_pot3_red"}.All(p=>LayerCatalog.TryKind(p,out var k)&&k==LayerKind.LootPot),"world pot whitelist");
         Check(new[]{"piece_chest_wood","piece_chest","piece_chest_blackmetal","piece_chest_barrel","CargoCrate","Chest","barrell","TreasureChest_meadows_buried","TreasureChest_memorial_buried","TreasureChest_unknown"}.All(p=>!LayerCatalog.TryKind(p,out _)),"no player storage, mobile cargo, buried or guessed chest prefabs");
-        var storageMask=storageKinds.Aggregate(0UL,(m,k)=>m|LayerCatalog.Bit(k));
+        var storageMask=storageKinds.Aggregate(default(LayerFilterMask),(m,k)=>m|LayerCatalog.Bit(k));
         Check(storageKinds.All(k=>LayerCatalog.Enabled(storageMask,k)&&!LayerCatalog.DefaultVisible(k))&&
             !LayerCatalog.Enabled(storageMask,LayerKind.Poteitr)&&LayerCatalog.Bit(LayerKind.LootPot)==(1UL<<62),"independent storage switches and high mask bits");
         Check(!ResourceAvailability.SupportsAutomatic(LayerKind.LootChest)&&!ResourceAvailability.SupportsAutomatic(LayerKind.LootBarrel)&&
@@ -278,7 +318,7 @@ static class Program
         var miniSeed=new ObservedPoint(LayerKind.CarrotSeeds,5,0){AutomaticState=ResourceState.Picked};
         var miniOre=new ObservedPoint(LayerKind.Copper,10,0){ManualDepleted=true};
         var miniChest=new ObservedPoint(LayerKind.LootChest,30,0);
-        ulong miniMask=LayerCatalog.Bit(LayerKind.Raspberry)|LayerCatalog.Bit(LayerKind.CarrotSeeds)|LayerCatalog.Bit(LayerKind.Copper);
+        LayerFilterMask miniMask=LayerCatalog.Bit(LayerKind.Raspberry)|LayerCatalog.Bit(LayerKind.CarrotSeeds)|LayerCatalog.Bit(LayerKind.Copper);
         Check(MiniMapGrouping.Includes(miniBerry,miniMask,false)&&MiniMapGrouping.Includes(miniSeed,miniMask,false)&&
             !MiniMapGrouping.Includes(miniOre,miniMask,false)&&MiniMapGrouping.Includes(miniOre,miniMask,true)&&
             !MiniMapGrouping.Includes(miniChest,miniMask,true),"minimap uses identical kind mask and depleted visibility");

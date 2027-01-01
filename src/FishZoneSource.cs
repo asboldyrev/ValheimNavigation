@@ -35,7 +35,7 @@ namespace ValheimNavigation
         internal bool Ready=>rules.Count>0&&Store.Ready&&Exploration.Available;
         internal int CatalogRevision{get;private set;}
         internal FishZoneSource(string directory,Action<string> warn){this.warn=warn;Store=new FishZoneStore(directory,warn);}
-        private static object Read(object value,string field)=>value==null?null:AccessTools.Field(value.GetType(),field)?.GetValue(value);
+        internal static object Read(object value,string field)=>value==null?null:AccessTools.Field(value.GetType(),field)?.GetValue(value);
         private void Report(string message){if(!warned){warned=true;warn(message);}}
         internal void Switch(string next)
         {
@@ -61,23 +61,33 @@ namespace ValheimNavigation
             ulong available=0;foreach(int species in names.Keys)available|=FishZoneMath.Bit(species);
             return id==0?available:available&FishZoneMath.Bit(id);
         }
-        private bool LoadRules()
+        internal static IEnumerable<object> SpawnEntries()
         {
             var zone=ZoneSystem.instance;
-            if(zone==null||ZoneCtrl==null||Sea==null||Find==null||(Ground==null&&(Height==null||(Biome==null&&BiomeExtended==null))))return false;
+            if(zone==null||ZoneCtrl==null)yield break;
             var prefab=ZoneCtrl.GetValue(zone) as GameObject;
             var system=prefab==null?null:prefab.GetComponent<SpawnSystem>();
-            if(system==null)return false;
-            var lists=new List<IEnumerable>();
+            if(system==null)yield break;
             if(Read(system,"m_spawnLists") is IEnumerable groups)
-                foreach(var group in groups)if(Read(group,"m_spawners") is IEnumerable spawners)lists.Add(spawners);
-            if(Read(system,"m_spawners") is IEnumerable oldList)lists.Add(oldList);
+                foreach(var group in groups)if(Read(group,"m_spawners") is IEnumerable spawners)
+                    foreach(var spawn in spawners)yield return spawn;
+            if(Read(system,"m_spawners") is IEnumerable oldList)
+                foreach(var spawn in oldList)yield return spawn;
+        }
+        internal static bool EnabledPrefab(object spawn,out GameObject prefab)
+        {
+            prefab=Read(spawn,"m_prefab") as GameObject;
+            return prefab!=null&&Read(spawn,"m_enabled") is bool enabled&&enabled&&
+                !(Read(spawn,"m_devDisabled") is bool disabled&&disabled)&&
+                !(Read(spawn,"m_spawnChance") is float chance&&chance<=0);
+        }
+        private bool LoadRules()
+        {
+            if(ZoneSystem.instance==null||Sea==null||Find==null||(Ground==null&&(Height==null||(Biome==null&&BiomeExtended==null))))return false;
             var found=new List<FishZoneRule>();var foundNames=new Dictionary<int,string>();
-            foreach(var list in lists)foreach(var spawn in list)
+            foreach(var spawn in SpawnEntries())
             {
-                if(!(Read(spawn,"m_prefab") is GameObject fish)||fish==null||
-                    !(Read(spawn,"m_enabled") is bool enabled)||!enabled||Read(spawn,"m_devDisabled") is bool disabled&&disabled||
-                    Read(spawn,"m_spawnChance") is float chance&&chance<=0)continue;
+                if(!EnabledPrefab(spawn,out var fish))continue;
                 int id=FishZoneMath.Species(fish.name);
                 if(id==0||fish.GetComponent<Fish>()==null)continue;
                 var biome=Read(spawn,"m_biome");

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ValheimNavigation
 {
-    internal enum MiniMapKind { Plants, Ore, Storage, Special, Locations, Spawners }
+    internal enum MiniMapKind { Plants, Ore, Storage, Special, Locations, Spawners, Fish }
 
     // Projection of the map's current UV rectangle into the image's local UI units.
     // The affine basis comes from the game, not a hard-coded world or texture size.
@@ -68,10 +68,11 @@ namespace ValheimNavigation
                 case LayerCategory.Storage:return MiniMapKind.Storage;
                 case LayerCategory.Special:return MiniMapKind.Special;
                 case LayerCategory.Spawner:return MiniMapKind.Spawners;
+                case LayerCategory.Fish:return MiniMapKind.Fish;
                 default:return MiniMapKind.Locations;
             }
         }
-        internal static bool Includes(ObservedPoint point,ulong mask,bool showDepleted)
+        internal static bool Includes(ObservedPoint point,LayerFilterMask mask,bool showDepleted)
             =>LayerCatalog.Enabled(mask,point.Kind)&&ResourceAvailability.Visible(point,showDepleted);
 
         // Cluster ALL selected kinds together in current local UI units.
@@ -104,3 +105,4 @@ namespace ValheimNavigation
         }
     }
 }
+

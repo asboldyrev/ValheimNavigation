@@ -64,7 +64,7 @@ namespace ValheimNavigation
         private void LayerPageReset(){layerPage=0;layersKey="";}
         private int[] LayerGroups()=>config.LayerGroupByBiome.Value?LayerCatalog.Biomes.Select(b=>(int)b).ToArray():LayerCatalog.Categories.Select(c=>(int)c).ToArray();
         private LayerKind[] LayerGroupKinds(int id)=>(config.LayerGroupByBiome.Value?
-            LayerCatalog.InBiome((LayerBiome)id):LayerCatalog.InCategory((LayerCategory)id)).ToArray();
+            LayerCatalog.InBiome((LayerBiome)id,config.LiveFish.Home):LayerCatalog.InCategory((LayerCategory)id)).ToArray();
         private string LayerGroupName(int id)=>config.LayerGroupByBiome.Value?
             MapLayersView.BiomeName((LayerBiome)id):MapLayersView.CategoryName((LayerCategory)id);
         private void ToggleLayerGroup(int id)
@@ -297,7 +297,7 @@ namespace ValheimNavigation
             try
             {
                 bool enabled=config.LayersEnabled.Value;
-                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+config.LayerGroupByBiome.Value+"|"+expandedLayerGroup+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value+"|"+config.LayerFishZones.Value+"|"+config.LayerFishSpecies.Value+"|"+config.FishZones.CatalogRevision;
+                string key=layersOpen+"|"+enabled+"|" +config.LayerAllObserved.Value+"|"+config.LayerShowDepleted.Value+"|"+config.LayerMask+"|"+config.LayerApiAvailable+"|"+config.Layers.Ready+"|"+config.LayerGroupByBiome.Value+"|"+expandedLayerGroup+"|"+layerPage+"|"+LayerPageRows+"|"+ShowFarmSectorControl+"|"+config.LayerFarmSectors.Value+"|"+config.LayerFishZones.Value+"|"+config.LayerFishSpecies.Value+"|"+config.FishZones.CatalogRevision+"|"+config.LiveFish.CatalogRevision;
                 if(layersKey!=key)
                 {
                     layersKey=key;Remove(ref layersPanel);layersStatus=farmSectorStatus=fishZoneStatus=null;
@@ -383,7 +383,7 @@ namespace ValheimNavigation
                     Ui.Set(fishZoneStatus,!config.FishZones.Ready?L("Waiting for data","Ожидание данных","Warte auf Daten"):
                         config.FishZones.Store.Count==0?L("Explore nearby water","Исследуйте водоём","Gewässer erkunden"):
                         L("Potential habitats (teal)","Зоны обитания (бирюзовые)","Mögliche Habitate (türkis)"));
-                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value,config.LayerShowDepleted.Value);
+                if(enabled)layersView.Render(U,canvas.Root,area,factor,config.Layers,config.LiveFish.Snapshot,config.LayerMask,config.LayerAllObserved.Value,config.LayerMarkerScale.Value,config.LayerGroupRadius.Value,config.LayerShowDepleted.Value);
                 else layersView.Hide();
                 if(layersStatus!=null)
                 {
